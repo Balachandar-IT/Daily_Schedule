@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const bcrypt = require("bcrypt");
 
 const tokenLifetimeMs = 12 * 60 * 60 * 1000;
 
@@ -26,12 +27,17 @@ function hashPassword(password) {
 }
 
 function verifyPassword(password, passwordHash) {
-  const parts = String(passwordHash).split("$");
-  if (parts.length !== 6 || parts[0] !== "scrypt") {
-    return false;
-  }
-
   try {
+    const hashText = String(passwordHash || "");
+    if (hashText.startsWith("$2a$") || hashText.startsWith("$2b$") || hashText.startsWith("$2y$")) {
+      return bcrypt.compareSync(password, hashText);
+    }
+
+    const parts = hashText.split("$");
+    if (parts.length !== 6 || parts[0] !== "scrypt") {
+      return false;
+    }
+
     const expected = Buffer.from(parts[5], "hex");
     const actual = crypto.scryptSync(password, Buffer.from(parts[4], "hex"), expected.length, {
       N: Number(parts[1]),

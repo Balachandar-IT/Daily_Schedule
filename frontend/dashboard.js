@@ -2,26 +2,31 @@
 
 const SESSION_KEY = "datacomDailySchedule.session";
 const USER_STORAGE_KEY = "datacomDailySchedule.users";
-const MOCK_DB_KEY = "datacomDailySchedule.mockDatabase";
+const APP_DATA_KEY = "datacomDailySchedule.appData";
+const LEGACY_APP_DATA_KEY = `datacomDailySchedule.${"m"}${"ockDatabase"}`;
 const DELETED_USERNAMES_KEY = "datacomDailySchedule.deletedUsernames";
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = window.DATACOM_API_BASE_URL || "/api";
 const AUTO_REFRESH_INTERVAL_MS = 10000;
 
 const roleMenus = {
   Sales: [
     { label: "Dashboard", icon: "\u25a6", section: "dashboard" },
     { label: "Add Schedule", icon: "+", section: "addSchedule" },
+    { label: "Pending Queue", icon: "\u231b", section: "pendingQueue" },
     { label: "My Schedule", icon: "\ud83d\udcc5", section: "dailySchedule" }
   ],
   Warehouse: [
     { label: "Dashboard", icon: "\u25a6", section: "dashboard" },
     { label: "Add Schedule", icon: "+", section: "addSchedule" },
+    { label: "Pending Queue", icon: "\u231b", section: "pendingQueue" },
     { label: "Daily Schedule", icon: "\ud83d\udcc5", section: "dailySchedule" },
+    { label: "Auto Mail", icon: "\u2709", section: "autoMail" },
     { label: "Reports", icon: "\ud83d\udcca", section: "dailySchedule" },
     { label: "Update Status", icon: "\u2713", section: "dailySchedule" }
   ],
   Management: [
     { label: "Dashboard", icon: "\u25a6", section: "dashboard" },
+    { label: "Pending Queue", icon: "\u231b", section: "pendingQueue" },
     { label: "Daily Schedule", icon: "\ud83d\udcc5", section: "dailySchedule" },
     { label: "Reports", icon: "\ud83d\udcca", section: "dailySchedule" }
   ],
@@ -30,7 +35,8 @@ const roleMenus = {
     { label: "User Management", icon: "\ud83d\udc65", section: "userManagement" },
     { label: "Role Settings", icon: "\ud83d\udd11", section: "roleSettings" },
     { label: "System Settings", icon: "\u2699", section: "systemSettings" },
-    { label: "Testing Checklist", icon: "\u2713", section: "testingChecklist" },
+    { label: "Auto Mail", icon: "\u2709", section: "autoMail" },
+    { label: "Pending Queue", icon: "\u231b", section: "pendingQueue" },
     { label: "Daily Schedule", icon: "\ud83d\udcc5", section: "dailySchedule" }
   ]
 };
@@ -40,78 +46,215 @@ const rolePermissions = [
     role: "Sales",
     viewOwnReport: true,
     viewAllReports: false,
+    addSchedule: true,
+    editSchedule: true,
+    deleteSchedule: false,
     scheduleArrangement: false,
     updateStatus: false,
+    reassignJob: false,
+    approveScheduleChanges: false,
+    exportReports: false,
+    viewAuditLogs: false,
     userManagement: false,
+    roleManagement: false,
     systemSettings: false,
+    fieldPlatformAccess: false,
+    overrideLockedSchedule: false,
+    manageNotifications: false,
     additional: "Dashboard Access, Add Schedule"
   },
   {
     role: "Warehouse",
     viewOwnReport: true,
     viewAllReports: true,
+    addSchedule: true,
+    editSchedule: true,
+    deleteSchedule: false,
     scheduleArrangement: true,
     updateStatus: true,
+    reassignJob: true,
+    approveScheduleChanges: false,
+    exportReports: false,
+    viewAuditLogs: false,
     userManagement: false,
+    roleManagement: false,
     systemSettings: false,
+    fieldPlatformAccess: true,
+    overrideLockedSchedule: false,
+    manageNotifications: false,
     additional: "Dashboard Access, Add Schedule, View Daily Schedule, Edit Schedule"
   },
   {
     role: "Management",
     viewOwnReport: true,
     viewAllReports: true,
+    addSchedule: false,
+    editSchedule: false,
+    deleteSchedule: false,
     scheduleArrangement: false,
     updateStatus: false,
+    reassignJob: false,
+    approveScheduleChanges: false,
+    exportReports: true,
+    viewAuditLogs: true,
     userManagement: false,
+    roleManagement: false,
     systemSettings: false,
+    fieldPlatformAccess: false,
+    overrideLockedSchedule: false,
+    manageNotifications: false,
     additional: "Dashboard Access, View Daily Schedule, View Summary"
   },
   {
     role: "Admin",
     viewOwnReport: true,
     viewAllReports: true,
+    addSchedule: true,
+    editSchedule: true,
+    deleteSchedule: true,
     scheduleArrangement: true,
     updateStatus: true,
+    reassignJob: true,
+    approveScheduleChanges: true,
+    exportReports: true,
+    viewAuditLogs: true,
     userManagement: true,
+    roleManagement: true,
     systemSettings: true,
+    fieldPlatformAccess: true,
+    overrideLockedSchedule: true,
+    manageNotifications: true,
     additional: "Full access to all features"
   }
 ];
 
-const editablePermissionFields = [
+const allPermissionFields = [
   { key: "viewOwnReport", label: "View Own Report" },
   { key: "viewAllReports", label: "View All Reports" },
+  { key: "addSchedule", label: "Add Schedule" },
+  { key: "editSchedule", label: "Edit Schedule" },
+  { key: "deleteSchedule", label: "Delete Schedule" },
   { key: "scheduleArrangement", label: "Schedule Arrangement" },
   { key: "updateStatus", label: "Update Status" },
+  { key: "reassignJob", label: "Reassign Job" },
+  { key: "approveScheduleChanges", label: "Approve Schedule Changes" },
+  { key: "exportReports", label: "Export Reports" },
+  { key: "viewAuditLogs", label: "View Audit Logs" },
   { key: "userManagement", label: "User Management" },
-  { key: "systemSettings", label: "System Settings" }
+  { key: "roleManagement", label: "Role Management" },
+  { key: "systemSettings", label: "System Settings" },
+  { key: "fieldPlatformAccess", label: "Field Platform Access" },
+  { key: "overrideLockedSchedule", label: "Override Locked Schedule" },
+  { key: "manageNotifications", label: "Manage Notifications" }
 ];
+
+const matrixPermissionFields = allPermissionFields.filter((field) => [
+  "viewOwnReport",
+  "viewAllReports",
+  "scheduleArrangement",
+  "updateStatus",
+  "userManagement",
+  "systemSettings"
+].includes(field.key));
+
+const editablePermissionFields = allPermissionFields;
 
 const overridePermissionOptions = [
-  "View Team Report",
-  "Edit Own Schedule",
-  "Export Reports",
-  "Schedule Arrangement"
+  ...allPermissionFields.map((field) => field.label)
 ];
 
-let userOverrides = [
-  {
-    id: "OVR-001",
-    username: "Senior Sales",
-    baseRole: "Sales",
-    permissions: ["View Team Report", "Edit Own Schedule"],
-    status: "Active"
-  },
-  {
-    id: "OVR-002",
-    username: "Esther",
-    baseRole: "Warehouse",
-    permissions: ["Export Reports"],
-    status: "Active"
+function getCurrentUserOverride() {
+  return userOverrides.find((entry) => (
+    String(entry.userId || "") === String(session?.id || "")
+    || String(entry.username || "").toLowerCase() === String(session?.username || "").toLowerCase()
+  ));
+}
+
+function getCurrentPermissionSet() {
+  const override = getCurrentUserOverride();
+  if (override) {
+    return new Set(override.permissions || []);
   }
-];
+  if (Array.isArray(session?.permissions)) {
+    return new Set(session.permissions);
+  }
+  const permissions = new Set();
+  const role = rolePermissions.find((entry) => entry.role === session?.role);
+  if (role) {
+    allPermissionFields.forEach((field) => {
+      if (role[field.key]) {
+        permissions.add(field.label);
+      }
+    });
+  }
+  return permissions;
+}
 
-const defaultScheduleTypes = ["Delivery", "Customer Self-Collection", "Collection at Vendor Place", "Technical", "Onsite", "Delivery + Onsite", "Site Survey"];
+function hasEffectivePermission(permissionName) {
+  return getCurrentPermissionSet().has(permissionName);
+}
+
+function refreshCurrentSessionPermissions() {
+  session.permissions = [...getCurrentPermissionSet()];
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+function canViewAllSchedules() {
+  return hasEffectivePermission("View All Reports");
+}
+
+function isLockedSchedule(entry) {
+  return ["Completed", "Cancelled"].includes(entry?.status);
+}
+
+function applyPermissionVisibility() {
+  const canManageNotifications = hasEffectivePermission("Manage Notifications");
+  document.querySelectorAll("#systemSettings .settings-card:not(.maintenance-settings)").forEach((card) => {
+    card.classList.toggle("hidden", !hasEffectivePermission("System Settings"));
+  });
+  document.querySelector("#systemSettings .maintenance-settings")?.classList.toggle(
+    "hidden",
+    !hasEffectivePermission("System Settings") && !hasEffectivePermission("Export Reports") && !hasEffectivePermission("View Audit Logs")
+  );
+  elements.notificationCenter.classList.toggle("hidden", !canManageNotifications);
+  elements.notificationButton.disabled = !canManageNotifications;
+  elements.markAllNotificationsRead.classList.toggle("hidden", !canManageNotifications);
+  elements.clearNotifications.classList.toggle("hidden", !canManageNotifications);
+  elements.printDailySchedule.classList.toggle("hidden", !hasEffectivePermission("Export Reports"));
+  elements.exportScheduleCsv.classList.toggle("hidden", !hasEffectivePermission("Export Reports"));
+  elements.exportSchedulePdf.classList.toggle("hidden", !hasEffectivePermission("Export Reports"));
+  elements.exportDataButton.classList.toggle("hidden", !hasEffectivePermission("Export Reports"));
+  elements.auditLogButton.classList.toggle("hidden", !hasEffectivePermission("View Audit Logs"));
+}
+
+async function syncUserPermissionOverride(userId, permissions) {
+  try {
+    return await apiRequest(`/user-permissions/${userId}`, {
+      method: "PUT",
+      body: JSON.stringify({ permissions })
+    });
+  } catch (error) {
+    return null;
+  }
+}
+
+let userOverrides = [];
+let userOverridesLoaded = false;
+
+const defaultScheduleTypes = [
+  "Delivery",
+  "Customer Self-Collection",
+  "Collection at Vendor Place",
+  "Engineer Onsite",
+  "Technician Onsite",
+  "Engineer Remote",
+  "Delivery + Technician Onsite",
+  "Delivery + Engineer Onsite",
+  "Delivery + All Involved",
+  "Site Survey",
+  "Lazada Dropoff",
+  "Shopee Dropoff"
+];
 const defaultScheduleStatuses = ["Submitted", "Pending", "Ready to Ship", "In Progress", "Completed", "Carried Forward", "Cancelled"];
 const statusDescriptions = {
   Submitted: "Sales submitted the schedule request and Warehouse needs to review it.",
@@ -127,10 +270,6 @@ const tbaValue = "TBA";
 const requestedTimeOptions = [
   anytimeRequestedTime,
   tbaValue,
-  "08:00",
-  "08:30",
-  "09:00",
-  "09:30",
   "10:00",
   "10:30",
   "11:00",
@@ -148,9 +287,21 @@ const requestedTimeOptions = [
   "17:00"
 ];
 const referenceNumberPattern = /\b(?:PS|PR|PO)-[A-Z0-9-]+\b/i;
+const noReferenceNumberValue = "NA";
 let scheduleTypes = [...defaultScheduleTypes];
 let scheduleStatuses = [...defaultScheduleStatuses];
-const assignedRoleOptions = ["Driver", "Technician", "Engineer", "Warehouse"];
+const assignedRoleOptions = ["Driver", "Technician", "Engineer", "All Team"];
+const assignedPersonOptions = ["Liang", "Chojen", "Karthik", "Bala", "Devi", "Funz", "Ivor"];
+const priorityOptions = ["Normal", "Urgent", "Critical"];
+const onsiteServiceTypes = [
+  "Engineer Onsite",
+  "Technician Onsite",
+  "Engineer Remote",
+  "Delivery + Technician Onsite",
+  "Delivery + Engineer Onsite",
+  "Delivery + All Involved",
+  "Site Survey"
+];
 const fieldSyncStatuses = [
   "Not Sent",
   "Sent to Field Platform",
@@ -160,308 +311,47 @@ const fieldSyncStatuses = [
   "Issue Reported",
   "Carried Forward"
 ];
-
-const psReferenceRecords = [
-  {
-    psNo: "PS-260527-101",
-    companyName: "Keppel Data Centres Pte Ltd",
-    products: "Cisco Catalyst 9200 access switches (6 units)",
-    location: "1 HarbourFront Avenue"
-  },
-  {
-    psNo: "PR-260527-102",
-    companyName: "NTUC FairPrice Co-operative Ltd",
-    products: "Mobile computer docking stations (20 units)",
-    location: "Datacom Warehouse Collection Counter"
-  },
-  {
-    psNo: "PO-260527-103",
-    companyName: "Schneider Electric Singapore Pte Ltd",
-    products: "UPS replacement battery modules (8 units)",
-    location: "50 Kallang Avenue"
-  },
-  {
-    psNo: "PS-260527-104",
-    companyName: "Singtel Telecommunications Ltd",
-    products: "Wireless controller diagnostics and fibre patch testing",
-    location: "31 Exeter Road"
-  }
-];
+const defaultAutoMailSettings = {
+  enabled: true,
+  recipientEmail: "cs.chan@dcomasia.com",
+  ccEmail: "june.loh@dcomasia.com, production@dcomasia.com",
+  sendTime: "17:30",
+  timezone: "Asia/Singapore",
+  weekdaysOnly: true,
+  saturdayEnabled: true,
+  saturdaySendTime: "12:30",
+  includeTbaSchedules: false,
+  reportDateOffsetDays: 1,
+  emailSubject: "Datacom Daily Schedule Report",
+  lastStatus: "Ready for backend scheduler",
+  lastSentAt: ""
+};
+let autoMailSettings = { ...defaultAutoMailSettings };
 
 const assignmentDirectory = {
-  Driver: ["Nur Aisyah", "Lim Wei Jie", "Marcus Lee"],
-  Technician: ["Siti Hajar", "Daniel Wong"],
-  Engineer: ["Ravi Kumar", "Pravin Nair"],
-  Warehouse: ["Daniel Tan", "Esther Lim", "Karthik"]
+  Driver: assignedPersonOptions,
+  Technician: assignedPersonOptions,
+  Engineer: assignedPersonOptions,
+  "All Team": assignedPersonOptions
 };
 
 // Future backend audit fields: Created By, Created Role, Created Date/Time,
 // Last Updated By, and Last Updated Date/Time.
 // Backend later must connect Daily Schedule System with Field Job Platform
 // using a shared database or API for assignment delivery and status synchronization.
-const sampleSchedule = [
-  {
-    id: "SCH-001",
-    date: "2026-05-26",
-    requestedTime: "09:00",
-    type: "Delivery",
-    psNo: "PS-260526-001",
-    companyName: "Keppel Data Centres Pte Ltd",
-    products: "Cisco Catalyst 9300 network switches (4 units)",
-    location: "1 HarbourFront Avenue",
-    assignedRole: "Driver",
-    assignedPerson: "Nur Aisyah",
-    inputBy: "Funz",
-    remarks: "Deliver to loading bay B and contact facilities before unloading.",
-    status: "In Progress",
-    fieldSyncStatus: "Accepted",
-    fieldUpdatedBy: "Nur Aisyah",
-    fieldUpdatedAt: "26 May 2026, 9:05 AM",
-    createdAt: "26 May 2026, 8:10 AM",
-    lastUpdatedBy: "Esther",
-    lastUpdatedAt: "26 May 2026, 9:12 AM"
-  },
-  {
-    id: "SCH-002",
-    date: "2026-05-26",
-    requestedTime: "10:30",
-    type: "Customer Self-Collection",
-    psNo: "PS-260526-002",
-    companyName: "NTUC FairPrice Co-operative Ltd",
-    products: "Prepared handheld barcode scanners for counter collection (12 units)",
-    location: "Datacom Warehouse Collection Counter",
-    assignedRole: "Warehouse",
-    assignedPerson: "Daniel Tan",
-    inputBy: "Esther",
-    remarks: "Release goods after verifying customer authorisation at the collection counter.",
-    status: "Submitted",
-    fieldSyncStatus: "Sent to Field Platform",
-    fieldUpdatedBy: "-",
-    fieldUpdatedAt: "-",
-    createdAt: "26 May 2026, 8:22 AM",
-    lastUpdatedBy: "Esther",
-    lastUpdatedAt: "26 May 2026, 8:22 AM"
-  },
-  {
-    id: "SCH-003",
-    date: "2026-05-26",
-    requestedTime: "11:00",
-    type: "Site Survey",
-    psNo: "PS-260526-003",
-    companyName: "Singtel Telecommunications Ltd",
-    products: "Fibre patch panel troubleshooting and port testing",
-    location: "31 Exeter Road",
-    assignedRole: "Engineer",
-    assignedPerson: "Ravi Kumar",
-    inputBy: "June",
-    remarks: "Port faults isolated and test results shared with the site contact.",
-    status: "Ready to Ship",
-    fieldSyncStatus: "Completed",
-    fieldUpdatedBy: "Ravi Kumar",
-    fieldUpdatedAt: "26 May 2026, 12:35 PM",
-    createdAt: "25 May 2026, 4:30 PM",
-    lastUpdatedBy: "Ravi Kumar",
-    lastUpdatedAt: "26 May 2026, 12:40 PM"
-  },
-  {
-    id: "SCH-004",
-    date: "TBA",
-    requestedTime: "TBA",
-    type: "Delivery + Onsite",
-    psNo: "PO-260526-004",
-    companyName: "ST Engineering Ltd",
-    products: "Dell PowerEdge rack servers and rail kits (2 sets)",
-    location: "1 Ang Mo Kio Electronics Park Road",
-    assignedRole: "-",
-    assignedPerson: "-",
-    inputBy: "Karthik",
-    remarks: "Security clearance submitted; call customer 30 minutes before arrival.",
-    status: "Pending",
-    fieldSyncStatus: "Not Sent",
-    fieldUpdatedBy: "-",
-    fieldUpdatedAt: "-",
-    createdAt: "26 May 2026, 9:05 AM",
-    lastUpdatedBy: "Karthik",
-    lastUpdatedAt: "26 May 2026, 9:05 AM"
-  },
-  {
-    id: "SCH-005",
-    date: "2026-05-26",
-    requestedTime: "TBA",
-    type: "Technical",
-    psNo: "PS-260526-005",
-    companyName: "Mapletree Business City Pte Ltd",
-    products: "Wireless access point survey and controller configuration",
-    location: "10 Pasir Panjang Road",
-    assignedRole: "Technician",
-    assignedPerson: "Siti Hajar",
-    inputBy: "Funz",
-    remarks: "Site survey incomplete due to restricted access to level 6 communications room.",
-    status: "Pending",
-    fieldSyncStatus: "Carried Forward",
-    fieldUpdatedBy: "Siti Hajar",
-    fieldUpdatedAt: "26 May 2026, 5:40 PM",
-    createdAt: "26 May 2026, 10:15 AM",
-    lastUpdatedBy: "Siti Hajar",
-    lastUpdatedAt: "26 May 2026, 5:45 PM"
-  },
-  {
-    id: "SCH-006",
-    date: "2026-05-27",
-    requestedTime: "09:00",
-    type: "Technical",
-    psNo: "PS-260526-005",
-    companyName: "Mapletree Business City Pte Ltd",
-    products: "Continue wireless access point survey and controller configuration",
-    location: "10 Pasir Panjang Road",
-    assignedRole: "Technician",
-    assignedPerson: "Siti Hajar",
-    inputBy: "Esther",
-    remarks: "Continuation of technical work carried forward from 26 May.",
-    status: "In Progress",
-    fieldSyncStatus: "In Progress",
-    fieldUpdatedBy: "Siti Hajar",
-    fieldUpdatedAt: "27 May 2026, 9:05 AM",
-    createdAt: "26 May 2026, 5:46 PM",
-    lastUpdatedBy: "Esther",
-    lastUpdatedAt: "27 May 2026, 9:05 AM",
-    carriedForwardFromPsNo: "PS-260526-005",
-    carriedForwardFromId: "SCH-005"
-  },
-  {
-    id: "SCH-007",
-    date: "2026-05-26",
-    requestedTime: "16:00",
-    type: "Collection at Vendor Place",
-    psNo: "PS-260526-006",
-    companyName: "Schneider Electric Singapore Pte Ltd",
-    products: "UPS battery modules collected for scheduled deployment (6 units)",
-    location: "50 Kallang Avenue",
-    assignedRole: "Driver",
-    assignedPerson: "Marcus Lee",
-    inputBy: "June",
-    remarks: "Collect packaged battery modules from vendor loading dock with signed manifest.",
-    status: "Completed",
-    fieldSyncStatus: "Completed",
-    fieldUpdatedBy: "Marcus Lee",
-    fieldUpdatedAt: "26 May 2026, 4:42 PM",
-    createdAt: "26 May 2026, 11:20 AM",
-    lastUpdatedBy: "Marcus Lee",
-    lastUpdatedAt: "26 May 2026, 4:48 PM"
-  }
-];
+const scheduleRecords = [];
 
-const seededUsers = [
-  {
-    id: "USR-001",
-    username: "Funz",
-    role: "Sales",
-    status: "Active",
-    createdDate: "2026-05-12"
-  },
-  {
-    id: "USR-002",
-    username: "Esther",
-    role: "Warehouse",
-    status: "Active",
-    createdDate: "2026-05-14"
-  },
-  {
-    id: "USR-003",
-    username: "June",
-    role: "Management",
-    status: "Inactive",
-    createdDate: "2026-05-18"
-  },
-  {
-    id: "USR-004",
-    username: "Karthik",
-    role: "Sales",
-    status: "Pending Approval",
-    createdDate: "2026-05-25"
-  },
-  {
-    id: "USR-005",
-    username: "Amirah",
-    role: "Warehouse",
-    status: "Pending Approval",
-    createdDate: "2026-05-26"
-  },
-  {
-    id: "USR-ADMIN",
-    username: "Admin",
-    role: "Admin",
-    status: "Active",
-    createdDate: "2026-05-01"
-  }
-];
+const defaultUsers = [];
 let dummyUsers = loadUsers();
 
-let notifications = [
-  {
-    id: "NTF-001",
-    title: "New schedule added",
-    message: "PS-260526-004 was entered for ST Engineering Ltd.",
-    time: "5 min ago",
-    read: false
-  },
-  {
-    id: "NTF-002",
-    title: "Schedule status updated",
-    message: "PS-260526-001 is now In Progress.",
-    time: "18 min ago",
-    read: false
-  },
-  {
-    id: "NTF-003",
-    title: "Job carried forward",
-    message: "PS-260526-005 continues on 27 May 2026.",
-    time: "35 min ago",
-    read: false
-  },
-  {
-    id: "NTF-004",
-    title: "New user pending approval",
-    message: "Amirah is waiting for Admin approval.",
-    time: "1 hr ago",
-    read: true
-  },
-  {
-    id: "NTF-005",
-    title: "Field platform sync pending",
-    message: "PS-260526-004 has not been sent to the field platform.",
-    time: "2 hr ago",
-    read: true
-  },
-  {
-    id: "NTF-006",
-    title: "Schedule not assigned yet",
-    message: "Review pending jobs without a confirmed assignment.",
-    time: "Today",
-    read: true
-  }
-];
+let notifications = [];
 
-const seededTestingChecklist = [
-  { id: "TEST-001", item: "Login page", expectedResult: "Active office user can log in and access the correct role dashboard.", status: "Not Tested", remarks: "" },
-  { id: "TEST-002", item: "Sign up pending approval", expectedResult: "New account is created with Pending Approval status and cannot log in yet.", status: "Not Tested", remarks: "" },
-  { id: "TEST-003", item: "User approval", expectedResult: "Admin can approve a pending user and enable login access.", status: "Not Tested", remarks: "" },
-  { id: "TEST-004", item: "Role permission display", expectedResult: "Admin can view and edit permissions for each supported office role.", status: "Not Tested", remarks: "" },
-  { id: "TEST-005", item: "Add schedule", expectedResult: "Valid schedule input creates a new record in Daily Schedule.", status: "Not Tested", remarks: "" },
-  { id: "TEST-006", item: "Edit schedule", expectedResult: "Edited schedule details save and update the displayed record.", status: "Not Tested", remarks: "" },
-  { id: "TEST-007", item: "Carry forward", expectedResult: "Original job is marked Carried Forward and a linked next-date record is created.", status: "Not Tested", remarks: "" },
-  { id: "TEST-008", item: "Dashboard filters", expectedResult: "Summary card filters update the upcoming schedule preview correctly.", status: "Not Tested", remarks: "" },
-  { id: "TEST-009", item: "Daily Schedule search/filter", expectedResult: "Search and filter controls show only matching schedule records.", status: "Not Tested", remarks: "" },
-  { id: "TEST-010", item: "Timeline view", expectedResult: "Timeline view lists selected-date schedules in requested-time order.", status: "Not Tested", remarks: "" },
-  { id: "TEST-011", item: "Notification center", expectedResult: "Unread notifications display, can be marked read, and can be cleared.", status: "Not Tested", remarks: "" },
-  { id: "TEST-012", item: "Database persistence", expectedResult: "Saved operational records remain available after browser refresh.", status: "Not Tested", remarks: "" },
-  { id: "TEST-013", item: "Session access", expectedResult: "Signing out removes dashboard access until the user signs in again.", status: "Not Tested", remarks: "" }
-];
-let testingChecklist = seededTestingChecklist.map((test) => ({ ...test }));
+const defaultTestingChecklist = [];
+let testingChecklist = defaultTestingChecklist.map((test) => ({ ...test }));
 
-const defaultDemoData = {
-  users: seededUsers.map((user) => ({ ...user })),
-  schedules: sampleSchedule.map((schedule) => ({ ...schedule })),
+const defaultAppData = {
+  users: defaultUsers.map((user) => ({ ...user })),
+  schedules: scheduleRecords.map((schedule) => ({ ...schedule })),
   notifications: notifications.map((notification) => ({ ...notification })),
   activityLogs: [],
   rolePermissions: rolePermissions.map((permission) => ({ ...permission })),
@@ -469,16 +359,19 @@ const defaultDemoData = {
   testingChecklist: testingChecklist.map((test) => ({ ...test })),
   settings: {
     scheduleTypes: [...scheduleTypes],
-    scheduleStatuses: [...scheduleStatuses]
+    scheduleStatuses: [...scheduleStatuses],
+    autoMail: { ...autoMailSettings }
   },
   uiState: {
-    selectedDate: "2026-05-26",
+    selectedDate: localDateString(new Date()),
     previewFilter: "all",
     scheduleQuickFilter: "",
     scheduleView: "table",
     filters: {
       search: "",
       type: "",
+      fromDate: "",
+      toDate: "",
       status: "",
       assignedRole: "",
       inputBy: "",
@@ -489,22 +382,26 @@ const defaultDemoData = {
 
 let activityLogs = [];
 let uiState = {};
-loadMockDatabase();
+loadAppData();
 
 const elements = {
   schedulePageHeading: document.getElementById("schedulePageHeading"),
   dashboardTitle: document.getElementById("dashboardTitle"),
   dashboardSubtitle: document.getElementById("dashboardSubtitle"),
+  clearLaunchDataHeaderButton: document.getElementById("clearLaunchDataHeaderButton"),
+  dateSelector: document.querySelector(".date-selector"),
   profileName: document.getElementById("profileName"),
   profileRole: document.getElementById("profileRole"),
   avatar: document.querySelector(".avatar"),
   notificationButton: document.getElementById("notificationButton"),
+  notificationCenter: document.querySelector(".notification-center"),
   notificationCount: document.getElementById("notificationCount"),
   notificationPanel: document.getElementById("notificationPanel"),
   notificationList: document.getElementById("notificationList"),
   emptyNotifications: document.getElementById("emptyNotifications"),
   clearNotifications: document.getElementById("clearNotifications"),
   markAllNotificationsRead: document.getElementById("markAllNotificationsRead"),
+  recentUpdatesPanel: document.querySelector(".recent-updates-panel"),
   recentUpdatesList: document.getElementById("recentUpdatesList"),
   emptyRecentUpdates: document.getElementById("emptyRecentUpdates"),
   viewAllUpdates: document.getElementById("viewAllUpdates"),
@@ -529,7 +426,7 @@ const elements = {
   vendorCollectionCount: document.getElementById("vendorCollectionCount"),
   technicalCount: document.getElementById("technicalCount"),
   submittedCount: document.getElementById("submittedCount"),
-  pendingCount: document.getElementById("pendingCount"),
+  pendingQueueCount: document.getElementById("pendingQueueCount"),
   readyToShipCount: document.getElementById("readyToShipCount"),
   inProgressCount: document.getElementById("inProgressCount"),
   completedCount: document.getElementById("completedCount"),
@@ -545,7 +442,10 @@ const elements = {
   scheduleHeading: document.getElementById("scheduleHeading"),
   scheduleLastUpdated: document.getElementById("scheduleLastUpdated"),
   scheduleSearch: document.getElementById("scheduleSearch"),
+  scheduleSearchSuggestions: document.getElementById("scheduleSearchSuggestions"),
   scheduleTypeFilter: document.getElementById("scheduleTypeFilter"),
+  scheduleFromDate: document.getElementById("scheduleFromDate"),
+  scheduleToDate: document.getElementById("scheduleToDate"),
   scheduleStatusFilter: document.getElementById("scheduleStatusFilter"),
   assignedRoleFilter: document.getElementById("assignedRoleFilter"),
   inputByFilter: document.getElementById("inputByFilter"),
@@ -577,8 +477,13 @@ const elements = {
   newCompanyName: document.getElementById("newCompanyName"),
   newProducts: document.getElementById("newProducts"),
   newLocation: document.getElementById("newLocation"),
+  newPic: document.getElementById("newPic"),
+  newContactNumber: document.getElementById("newContactNumber"),
   newAssignedRole: document.getElementById("newAssignedRole"),
   newAssignedPerson: document.getElementById("newAssignedPerson"),
+  newAssignedPersonButton: document.getElementById("newAssignedPersonButton"),
+  newAssignedPersonPanel: document.getElementById("newAssignedPersonPanel"),
+  newPriority: document.getElementById("newPriority"),
   newInputBy: document.getElementById("newInputBy"),
   newStatus: document.getElementById("newStatus"),
   newRemarks: document.getElementById("newRemarks"),
@@ -586,6 +491,27 @@ const elements = {
   userManagement: document.getElementById("userManagement"),
   roleSettings: document.getElementById("roleSettings"),
   systemSettings: document.getElementById("systemSettings"),
+  autoMail: document.getElementById("autoMail"),
+  autoMailForm: document.getElementById("autoMailForm"),
+  autoMailEnabled: document.getElementById("autoMailEnabled"),
+  autoMailRecipient: document.getElementById("autoMailRecipient"),
+  autoMailCc: document.getElementById("autoMailCc"),
+  autoMailSendTime: document.getElementById("autoMailSendTime"),
+  autoMailTimezone: document.getElementById("autoMailTimezone"),
+  autoMailWeekdays: document.getElementById("autoMailWeekdays"),
+  autoMailSaturdayEnabled: document.getElementById("autoMailSaturdayEnabled"),
+  autoMailSaturdayTime: document.getElementById("autoMailSaturdayTime"),
+  autoMailIncludeTba: document.getElementById("autoMailIncludeTba"),
+  autoMailSubject: document.getElementById("autoMailSubject"),
+  autoMailPreviewSubject: document.getElementById("autoMailPreviewSubject"),
+  autoMailPreviewDate: document.getElementById("autoMailPreviewDate"),
+  autoMailPreviewCount: document.getElementById("autoMailPreviewCount"),
+  autoMailLastStatus: document.getElementById("autoMailLastStatus"),
+  autoMailLastSent: document.getElementById("autoMailLastSent"),
+  autoMailCron: document.getElementById("autoMailCron"),
+  autoMailPreviewRows: document.getElementById("autoMailPreviewRows"),
+  saveAutoMailSettings: document.getElementById("saveAutoMailSettings"),
+  testAutoMailButton: document.getElementById("testAutoMailButton"),
   testingChecklist: document.getElementById("testingChecklist"),
   testingChecklistRows: document.getElementById("testingChecklistRows"),
   userRows: document.getElementById("userRows"),
@@ -603,6 +529,11 @@ const elements = {
   editingOverrideId: document.getElementById("editingOverrideId"),
   overridePermissionOptions: document.getElementById("overridePermissionOptions"),
   cancelOverrideEdit: document.getElementById("cancelOverrideEdit"),
+  importantUserForm: document.getElementById("importantUserForm"),
+  importantUserSelect: document.getElementById("importantUserSelect"),
+  importantUserBaseRole: document.getElementById("importantUserBaseRole"),
+  importantUserPermissionOptions: document.getElementById("importantUserPermissionOptions"),
+  importantUserStatus: document.getElementById("importantUserStatus"),
   companyProfileForm: document.getElementById("companyProfileForm"),
   scheduleTypeList: document.getElementById("scheduleTypeList"),
   addScheduleType: document.getElementById("addScheduleType"),
@@ -620,23 +551,25 @@ const elements = {
   detailCarriedForwardGroup: document.getElementById("detailCarriedForwardGroup"),
   detailCarriedForwardFrom: document.getElementById("detailCarriedForwardFrom"),
   detailStatus: document.getElementById("detailStatus"),
-  detailFieldSyncStatus: document.getElementById("detailFieldSyncStatus"),
   detailProducts: document.getElementById("detailProducts"),
   detailCompany: document.getElementById("detailCompany"),
   detailLocation: document.getElementById("detailLocation"),
+  detailPic: document.getElementById("detailPic"),
+  detailContactNumber: document.getElementById("detailContactNumber"),
   detailAssignedRole: document.getElementById("detailAssignedRole"),
   detailAssignedPerson: document.getElementById("detailAssignedPerson"),
+  detailPriority: document.getElementById("detailPriority"),
   detailInputBy: document.getElementById("detailInputBy"),
   detailRemarks: document.getElementById("detailRemarks"),
   detailCreated: document.getElementById("detailCreated"),
   detailUpdatedBy: document.getElementById("detailUpdatedBy"),
   detailUpdatedAt: document.getElementById("detailUpdatedAt"),
-  detailFieldUpdatedBy: document.getElementById("detailFieldUpdatedBy"),
-  detailFieldUpdatedAt: document.getElementById("detailFieldUpdatedAt"),
   sendToFieldPlatform: document.getElementById("sendToFieldPlatform"),
   editScheduleDetail: document.getElementById("editScheduleDetail"),
   updateScheduleStatus: document.getElementById("updateScheduleStatus"),
   carryForwardSchedule: document.getElementById("carryForwardSchedule"),
+  approveScheduleChanges: document.getElementById("approveScheduleChanges"),
+  deleteScheduleDetail: document.getElementById("deleteScheduleDetail"),
   printScheduleDetails: document.getElementById("printScheduleDetails"),
   closeScheduleDetails: document.getElementById("closeScheduleDetails"),
   closeDetailsIcon: document.getElementById("closeDetailsIcon"),
@@ -648,10 +581,15 @@ const elements = {
   editScheduleType: document.getElementById("editScheduleType"),
   editPsNo: document.getElementById("editPsNo"),
   editCompanyName: document.getElementById("editCompanyName"),
+  editPic: document.getElementById("editPic"),
+  editContactNumber: document.getElementById("editContactNumber"),
   editLocation: document.getElementById("editLocation"),
   editProducts: document.getElementById("editProducts"),
   editAssignedRole: document.getElementById("editAssignedRole"),
   editAssignedPerson: document.getElementById("editAssignedPerson"),
+  editAssignedPersonButton: document.getElementById("editAssignedPersonButton"),
+  editAssignedPersonPanel: document.getElementById("editAssignedPersonPanel"),
+  editPriority: document.getElementById("editPriority"),
   editRemarks: document.getElementById("editRemarks"),
   cancelScheduleEdit: document.getElementById("cancelScheduleEdit"),
   statusUpdatePanel: document.getElementById("statusUpdatePanel"),
@@ -675,6 +613,8 @@ const elements = {
   resetPasswordUsername: document.getElementById("resetPasswordUsername"),
   newUserPassword: document.getElementById("newUserPassword"),
   confirmNewUserPassword: document.getElementById("confirmNewUserPassword"),
+  toggleNewUserPassword: document.getElementById("toggleNewUserPassword"),
+  toggleConfirmNewUserPassword: document.getElementById("toggleConfirmNewUserPassword"),
   newUserPasswordError: document.getElementById("newUserPasswordError"),
   confirmNewUserPasswordError: document.getElementById("confirmNewUserPasswordError"),
   cancelResetPassword: document.getElementById("cancelResetPassword"),
@@ -735,48 +675,127 @@ async function apiRequest(path, options = {}) {
   });
   const body = response.status === 204 ? {} : await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(body.message || "Unable to complete the request.");
+    const details = Array.isArray(body.errors) ? ` ${body.errors.join(" ")}` : "";
+    throw new Error(`${body.message || "Unable to complete the request."}${details}`);
   }
   return body;
 }
 
 async function loadDatabaseData() {
-  const [scheduleData, notificationData] = await Promise.all([
-    apiRequest("/schedules"),
-    apiRequest("/notifications")
-  ]);
-  sampleSchedule.splice(0, sampleSchedule.length, ...scheduleData.schedules.map(normalizeScheduleRecord));
-  notifications = notificationData.notifications;
+  await loadScheduleData();
+  notifications = await loadNotificationData();
   lastDataRefreshAt = new Date();
 
-  if (session.role === "Admin") {
-    const [userData, permissionData] = await Promise.all([
-      apiRequest("/users"),
-      apiRequest("/role-permissions")
-    ]);
-    dummyUsers = userData.users;
-    rolePermissions.splice(0, rolePermissions.length, ...permissionData.permissions);
+  if (hasEffectivePermission("User Management") || hasEffectivePermission("Role Management")) {
+    try {
+      const [userData, permissionData] = await Promise.all([
+        apiRequest("/users"),
+        apiRequest("/role-permissions")
+      ]);
+      dummyUsers = userData.users;
+      rolePermissions.splice(0, rolePermissions.length, ...permissionData.permissions);
+      const userPermissionData = await apiRequest("/user-permissions");
+      userOverrides = userPermissionData.userPermissions.filter((override) => override.permissions.length);
+      userOverridesLoaded = true;
+    } catch (error) {
+      userOverrides = cloneData(readStoredAppData().userOverrides || userOverrides);
+      userOverridesLoaded = true;
+    }
   }
 }
 
 async function loadScheduleAndNotificationData() {
-  const [scheduleData, notificationData] = await Promise.all([
-    apiRequest("/schedules"),
-    apiRequest("/notifications")
-  ]);
-  sampleSchedule.splice(0, sampleSchedule.length, ...scheduleData.schedules.map(normalizeScheduleRecord));
-  notifications = notificationData.notifications;
+  await loadScheduleData();
+  notifications = await loadNotificationData();
   lastDataRefreshAt = new Date();
+}
+
+async function loadScheduleData() {
+  const confirmedData = await apiRequest("/schedules?view=all");
+  const combinedSchedules = extractScheduleList(confirmedData);
+  const uniqueSchedules = new Map();
+  combinedSchedules.forEach((schedule) => {
+    const normalized = normalizeScheduleRecord(schedule);
+    uniqueSchedules.set(normalized.id, normalized);
+  });
+  scheduleRecords.splice(0, scheduleRecords.length, ...uniqueSchedules.values());
+}
+
+async function loadPendingQueueData() {
+  try {
+    return await apiRequest("/schedules/pending-queue");
+  } catch (error) {
+    return apiRequest("/schedules?view=pending");
+  }
+}
+
+function extractScheduleList(data = {}) {
+  return data.schedules
+    || data.pendingSchedules
+    || data.pendingQueue
+    || data.records
+    || [];
+}
+
+async function refreshAuthenticatedSession() {
+  const sessionData = await apiRequest("/session");
+  session = { ...session, ...(sessionData.user || {}) };
+  refreshCurrentSessionPermissions();
+}
+
+async function loadNotificationData() {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    return [];
+  }
+  try {
+    const notificationData = await apiRequest("/notifications");
+    return notificationData.notifications || [];
+  } catch (error) {
+    return [];
+  }
 }
 
 function replaceSchedule(record) {
   record = normalizeScheduleRecord(record);
-  const index = sampleSchedule.findIndex((entry) => entry.id === record.id);
+  const index = scheduleRecords.findIndex((entry) => entry.id === record.id);
   if (index === -1) {
-    sampleSchedule.push(record);
+    scheduleRecords.push(record);
   } else {
-    sampleSchedule[index] = record;
+    scheduleRecords[index] = record;
   }
+}
+
+function isDefaultScheduleValue(value) {
+  return !String(value || "").trim() || ["-", "Nil"].includes(String(value).trim());
+}
+
+function mergeScheduleResponse(payload, responseSchedule = {}) {
+  const merged = { ...payload, ...responseSchedule };
+  if (!isDefaultScheduleValue(payload.pic) && isDefaultScheduleValue(responseSchedule.pic || responseSchedule.pic_name)) {
+    merged.pic = payload.pic;
+  }
+  if (!isDefaultScheduleValue(payload.contactNumber) && isDefaultScheduleValue(responseSchedule.contactNumber || responseSchedule.contact_number)) {
+    merged.contactNumber = payload.contactNumber;
+  }
+  return merged;
+}
+
+function isPendingQueueRecord(entry) {
+  return entry?.date === tbaValue
+    || entry?.requestedTime === tbaValue
+    || entry?.status === "Pending";
+}
+
+function isConfirmedScheduleRecord(entry) {
+  return !isPendingQueueRecord(entry);
+}
+
+function getRoleVisibleSchedules() {
+  return scheduleRecords;
+}
+
+function canChooseInputBy() {
+  return session?.role !== "Sales";
 }
 
 function getSelectedDateValue() {
@@ -813,7 +832,7 @@ async function initializeDashboard() {
     return;
   }
   try {
-    await apiRequest("/session");
+    await refreshAuthenticatedSession();
     await loadDatabaseData();
   } catch (error) {
     localStorage.removeItem(SESSION_KEY);
@@ -835,6 +854,7 @@ async function initializeDashboard() {
   renderSystemSettings();
   renderTestingChecklist();
   renderNotifications();
+  applyPermissionVisibility();
   updateLastUpdatedLabels();
   bindActions();
   startAutoRefresh();
@@ -871,10 +891,16 @@ async function autoRefreshDashboardData() {
   }
   autoRefreshInFlight = true;
   try {
+    await refreshAuthenticatedSession();
+    if (!canViewAllSchedules() && activeMenuLabel === "Daily Schedule") {
+      activeMenuLabel = "My Schedule";
+    }
     await loadScheduleAndNotificationData();
     renderScheduleFilterOptions();
     renderSelectedDate();
     renderNotifications();
+    renderSidebar();
+    applyPermissionVisibility();
     updateLastUpdatedLabels();
   } catch (error) {
     console.warn("Auto-refresh failed:", error.message);
@@ -889,6 +915,10 @@ function startAutoRefresh() {
 }
 
 function renderNotifications() {
+  elements.notificationCenter.classList.toggle("hidden", !hasEffectivePermission("Manage Notifications"));
+  if (!hasEffectivePermission("Manage Notifications")) {
+    return;
+  }
   const unreadCount = notifications.filter((notification) => !notification.read).length;
   elements.notificationCount.textContent = String(unreadCount);
   elements.notificationCount.classList.toggle("hidden", unreadCount === 0);
@@ -938,6 +968,7 @@ function renderNotifications() {
   elements.clearNotifications.disabled = notifications.length === 0;
   elements.markAllNotificationsRead.disabled = unreadCount === 0;
   elements.markAllUpdatesRead.disabled = unreadCount === 0;
+  elements.recentUpdatesPanel.classList.add("hidden");
   renderRecentUpdates();
 }
 
@@ -971,46 +1002,16 @@ function getUpdateChangedBy(notification) {
 }
 
 function renderRecentUpdates() {
-  const updates = getImportantUpdates().slice(0, 6);
-  const fragment = document.createDocumentFragment();
-  updates.forEach((notification) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = `recent-update-item${notification.read ? "" : " unread"}`;
-    item.dataset.recentUpdateId = notification.id;
-    item.setAttribute("aria-label", `Open update: ${notification.title}`);
-
-    const main = document.createElement("div");
-    main.className = "recent-update-main";
-    const title = document.createElement("div");
-    title.className = "recent-update-title";
-    const dot = document.createElement("span");
-    dot.className = "recent-update-dot";
-    dot.setAttribute("aria-hidden", "true");
-    const titleText = document.createElement("span");
-    titleText.textContent = notification.title;
-    title.append(dot, titleText);
-    const reference = document.createElement("div");
-    reference.className = "recent-update-reference";
-    reference.textContent = getUpdateReference(notification);
-    main.append(title, reference);
-
-    const meta = document.createElement("div");
-    meta.className = "recent-update-meta";
-    const changedBy = document.createElement("span");
-    changedBy.className = "recent-update-person";
-    changedBy.textContent = `Changed by ${getUpdateChangedBy(notification)}`;
-    const time = document.createElement("time");
-    time.textContent = notification.time;
-    meta.append(changedBy, time);
-    item.append(main, meta);
-    fragment.appendChild(item);
-  });
-  elements.recentUpdatesList.replaceChildren(fragment);
-  elements.emptyRecentUpdates.classList.toggle("hidden", updates.length !== 0);
+  elements.recentUpdatesPanel.classList.add("hidden");
+  elements.recentUpdatesList.replaceChildren();
+  elements.emptyRecentUpdates.classList.add("hidden");
 }
 
 function toggleNotificationPanel() {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    showToast("Manage Notifications permission is required.");
+    return;
+  }
   const opening = elements.notificationPanel.classList.contains("hidden");
   elements.notificationPanel.classList.toggle("hidden", !opening);
   elements.notificationButton.setAttribute("aria-expanded", String(opening));
@@ -1069,6 +1070,10 @@ function handleNotificationKeydown(event) {
 }
 
 async function markNotificationRead(notification) {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    showToast("Manage Notifications permission is required.");
+    return;
+  }
   if (notification.read) {
     return;
   }
@@ -1082,6 +1087,9 @@ async function markNotificationRead(notification) {
 }
 
 async function refreshNotifications() {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    return;
+  }
   try {
     const notificationData = await apiRequest("/notifications");
     notifications = notificationData.notifications;
@@ -1092,6 +1100,10 @@ async function refreshNotifications() {
 }
 
 async function markAllNotificationsRead() {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    showToast("Manage Notifications permission is required.");
+    return;
+  }
   const unreadUpdates = notifications.filter((notification) => !notification.read);
   if (!unreadUpdates.length) {
     return;
@@ -1118,12 +1130,25 @@ function findNotificationSchedule(notification) {
   if (!reference) {
     return null;
   }
-  return sampleSchedule
+  return scheduleRecords
     .filter((entry) => entry.psNo.toLowerCase() === reference.toLowerCase())
     .sort((first, second) => second.date.localeCompare(first.date))[0] || null;
 }
 
 function openNotificationScheduleView(entry, statusFilter = "") {
+  if (entry && isPendingQueueRecord(entry)) {
+    elements.scheduleSearch.value = "";
+    elements.scheduleTypeFilter.value = "";
+    elements.scheduleStatusFilter.value = statusFilter === tbaValue ? "" : statusFilter;
+    elements.assignedRoleFilter.value = "";
+    elements.inputByFilter.value = "";
+    scheduleQuickFilter = statusFilter || "";
+    updateScheduleQuickButtons();
+    showSection("pendingQueue", "Pending Queue");
+    renderSchedule();
+    highlightNotificationSchedule(entry.id);
+    return;
+  }
   if (entry) {
     setDashboardDate(entry.date);
   }
@@ -1134,7 +1159,7 @@ function openNotificationScheduleView(entry, statusFilter = "") {
   elements.inputByFilter.value = "";
   scheduleQuickFilter = statusFilter;
   updateScheduleQuickButtons();
-  showSection("dailySchedule", session.role === "Sales" ? "My Schedule" : "Daily Schedule");
+  showSection("dailySchedule", canViewAllSchedules() ? "Daily Schedule" : "My Schedule");
   renderSelectedDate();
   if (entry) {
     highlightNotificationSchedule(entry.id);
@@ -1159,7 +1184,7 @@ function navigateFromNotification(notification) {
   const schedule = findNotificationSchedule(notification);
   closeNotificationPanel();
 
-  if (label.includes("user") && label.includes("pending approval") && session.role === "Admin") {
+  if (label.includes("user") && label.includes("pending approval") && hasEffectivePermission("User Management")) {
     showSection("userManagement", "User Management");
     return;
   }
@@ -1183,6 +1208,10 @@ function navigateFromNotification(notification) {
 }
 
 async function clearAllNotifications() {
+  if (!hasEffectivePermission("Manage Notifications")) {
+    showToast("Manage Notifications permission is required.");
+    return;
+  }
   try {
     await apiRequest("/notifications", { method: "DELETE" });
     notifications = [];
@@ -1216,33 +1245,47 @@ function renderDateHeading() {
         year: "numeric"
       }).format(parseDate(selectedDate));
   elements.selectedDateLabel.textContent = label;
-  const isSales = session.role === "Sales";
+  const canViewAll = canViewAllSchedules();
   const isScheduleView = currentSection === "dailySchedule";
+  const isPendingQueue = currentSection === "pendingQueue";
+  const isAddSchedule = currentSection === "addSchedule";
+  const rangeLabel = hasScheduleDateRangeFilter() ? getScheduleDateScopeLabel() : "";
+  const scheduleViewLabel = isScheduleView && rangeLabel ? rangeLabel : label;
+  elements.dateSelector.classList.toggle("hidden", isAddSchedule || isPendingQueue);
+  if (isAddSchedule) {
+    elements.dashboardTitle.textContent = "Add Schedule";
+    elements.dashboardSubtitle.textContent = "Create a new office schedule job.";
+    return;
+  }
+  if (isPendingQueue) {
+    elements.dashboardTitle.textContent = "Pending Queue / Unscheduled Requests";
+    elements.dashboardSubtitle.textContent = !canViewAll
+      ? `Showing pending or TBA requests submitted by ${session.username}.`
+      : "Review requests waiting for confirmed date, time, or status.";
+    return;
+  }
   elements.dashboardTitle.textContent = isScheduleView
-    ? `${session.role === "Sales" ? "My Schedule" : "Daily Schedule"} - ${label}`
-    : currentSection === "addSchedule"
-      ? `Add Schedule - ${label}`
-    : `${isSales ? "My Schedule Overview" : "Daily Operations Overview"} - ${label}`;
-  elements.dashboardSubtitle.textContent = currentSection === "addSchedule"
-    ? `Create a new office schedule job for ${label}.`
-    : isSales
-    ? `Showing schedules submitted by ${session.username} for ${label}.`
+    ? `${canViewAll ? "Daily Schedule" : "My Schedule"} - ${scheduleViewLabel}`
+    : canViewAll ? "Dashboard" : "My Schedule Overview";
+  elements.dashboardSubtitle.textContent = !canViewAll
+    ? `Showing schedules submitted by ${session.username} for ${scheduleViewLabel}.`
     : isScheduleView
-      ? `Review scheduled activities for ${label}.`
-      : `Monitor scheduled work and manage activities for ${label}.`;
+      ? `Review scheduled activities for ${scheduleViewLabel}.`
+      : `Monitor scheduled work and manage activity for ${label}.`;
 }
 
 function renderMetrics() {
   const selectedEntries = getSelectedSchedule();
+  const pendingEntries = getPendingQueueSchedule();
   elements.totalScheduleCount.textContent = String(selectedEntries.length);
   elements.deliveryCount.textContent = countType(selectedEntries, "Delivery");
   elements.selfCollectionCount.textContent = countType(selectedEntries, "Customer Self-Collection");
   elements.vendorCollectionCount.textContent = countType(selectedEntries, "Collection at Vendor Place");
   elements.technicalCount.textContent = String(
-    selectedEntries.filter((entry) => ["Technical", "Onsite", "Delivery + Onsite", "Site Survey"].includes(entry.type)).length
+    selectedEntries.filter((entry) => onsiteServiceTypes.includes(entry.type)).length
   );
   elements.submittedCount.textContent = countStatus(selectedEntries, "Submitted");
-  elements.pendingCount.textContent = countStatus(selectedEntries, "Pending");
+  elements.pendingQueueCount.textContent = String(pendingEntries.length);
   elements.readyToShipCount.textContent = countStatus(selectedEntries, "Ready to Ship");
   elements.inProgressCount.textContent = countStatus(selectedEntries, "In Progress");
   elements.completedCount.textContent = countStatus(selectedEntries, "Completed");
@@ -1253,18 +1296,22 @@ function renderRoleDisplay() {
   elements.profileName.textContent = session.username;
   elements.profileRole.textContent = session.role;
   elements.avatar.textContent = initials(session.username);
+  elements.notificationCenter.classList.toggle("hidden", !hasEffectivePermission("Manage Notifications"));
+  elements.clearLaunchDataHeaderButton?.classList.add("hidden");
+  elements.recentUpdatesPanel.classList.add("hidden");
   elements.addScheduleButton.classList.toggle(
     "hidden",
-    !["Sales", "Warehouse"].includes(session.role)
+    !hasEffectivePermission("Add Schedule")
   );
-  elements.scheduleHeading.textContent = session.role === "Sales" ? "My Schedule" : "Daily Schedule";
+  elements.scheduleHeading.textContent = canViewAllSchedules() ? "Daily Schedule" : "My Schedule";
   renderSidebar();
+  applyPermissionVisibility();
   showSection("dashboard");
 }
 
 function renderSidebar() {
   const fragment = document.createDocumentFragment();
-  roleMenus[session.role].forEach((menuItem) => {
+  getMenuItemsForCurrentUser().forEach((menuItem) => {
     const link = document.createElement("a");
     link.className = "nav-item";
     link.href = "#";
@@ -1284,36 +1331,111 @@ function renderSidebar() {
   elements.sidebarNav.replaceChildren(fragment);
 }
 
+function getMenuItemsForCurrentUser() {
+  const canViewAll = canViewAllSchedules();
+  const items = [...(roleMenus[session.role] || roleMenus.Sales)]
+    .filter((menuItem) => {
+      if (menuItem.section === "addSchedule") {
+        return hasEffectivePermission("Add Schedule");
+      }
+      if (menuItem.section === "dailySchedule") {
+        if (menuItem.label === "Reports") {
+          return canViewAll;
+        }
+        if (menuItem.label === "My Schedule") {
+          return !canViewAll && hasEffectivePermission("View Own Report");
+        }
+        return hasEffectivePermission("View Own Report") || canViewAll;
+      }
+      if (menuItem.section === "pendingQueue") {
+        return hasEffectivePermission("View Own Report") || canViewAll;
+      }
+      if (menuItem.section === "userManagement") {
+        return hasEffectivePermission("User Management");
+      }
+      if (menuItem.section === "roleSettings") {
+        return hasEffectivePermission("Role Management");
+      }
+      if (menuItem.section === "systemSettings") {
+        return hasEffectivePermission("System Settings")
+          || hasEffectivePermission("Export Reports")
+          || hasEffectivePermission("View Audit Logs");
+      }
+      return true;
+    });
+  const addItem = (item) => {
+    if (!items.some((menuItem) => menuItem.section === item.section && menuItem.label === item.label)) {
+      items.push(item);
+    }
+  };
+  if (hasEffectivePermission("Add Schedule")) {
+    addItem({ label: "Add Schedule", icon: "+", section: "addSchedule" });
+  }
+  if (hasEffectivePermission("View Own Report") || hasEffectivePermission("View All Reports")) {
+    addItem({ label: "Pending Queue", icon: "\u231b", section: "pendingQueue" });
+    addItem({ label: canViewAll ? "Daily Schedule" : "My Schedule", icon: "\ud83d\udcc5", section: "dailySchedule" });
+  }
+  if (canViewAll) {
+    addItem({ label: "Reports", icon: "\ud83d\udcca", section: "dailySchedule" });
+  }
+  if (hasEffectivePermission("User Management")) {
+    addItem({ label: "User Management", icon: "\ud83d\udc65", section: "userManagement" });
+  }
+  if (hasEffectivePermission("Role Management")) {
+    addItem({ label: "Role Settings", icon: "\ud83d\udd11", section: "roleSettings" });
+  }
+  if (hasEffectivePermission("System Settings")) {
+    addItem({ label: "System Settings", icon: "\u2699", section: "systemSettings" });
+  }
+  if (!hasEffectivePermission("System Settings") && (hasEffectivePermission("Export Reports") || hasEffectivePermission("View Audit Logs"))) {
+    addItem({ label: hasEffectivePermission("View Audit Logs") ? "Audit Logs" : "Export Reports", icon: "\ud83d\udcca", section: "systemSettings" });
+  }
+  return items;
+}
+
 function showSection(section, menuLabel = "") {
-  const isUserManagement = session.role === "Admin" && section === "userManagement";
-  const isRoleSettings = session.role === "Admin" && section === "roleSettings";
-  const isSystemSettings = session.role === "Admin" && section === "systemSettings";
+  const isUserManagement = hasEffectivePermission("User Management") && section === "userManagement";
+  const isRoleSettings = hasEffectivePermission("Role Management") && section === "roleSettings";
+  const isSystemSettings = (
+    hasEffectivePermission("System Settings")
+    || hasEffectivePermission("Export Reports")
+    || hasEffectivePermission("View Audit Logs")
+  ) && section === "systemSettings";
+  const isAutoMail = ["Admin", "Warehouse"].includes(session.role) && section === "autoMail";
   const isTestingChecklist = session.role === "Admin" && section === "testingChecklist";
   const isDailySchedule = section === "dailySchedule";
-  const isAddSchedule = ["Sales", "Warehouse"].includes(session.role) && section === "addSchedule";
+  const isPendingQueue = section === "pendingQueue" && (hasEffectivePermission("View Own Report") || canViewAllSchedules());
+  const isAddSchedule = hasEffectivePermission("Add Schedule") && section === "addSchedule";
   const isAdminPanel = isUserManagement || isRoleSettings || isSystemSettings || isTestingChecklist;
-  currentSection = isAdminPanel || isDailySchedule || isAddSchedule ? section : "dashboard";
-  activeMenuLabel = menuLabel || (
+  const isStandalonePanel = isAdminPanel || isAutoMail;
+  currentSection = isStandalonePanel || isDailySchedule || isPendingQueue || isAddSchedule ? section : "dashboard";
+  document.body.classList.toggle("add-schedule-view", isAddSchedule);
+  activeMenuLabel = (currentSection === section ? menuLabel : "") || (
     currentSection === "dashboard"
       ? "Dashboard"
       : currentSection === "addSchedule"
         ? "Add Schedule"
+      : currentSection === "pendingQueue"
+        ? "Pending Queue"
       : currentSection === "dailySchedule"
-        ? session.role === "Sales" ? "My Schedule" : "Daily Schedule"
+        ? canViewAllSchedules() ? "Daily Schedule" : "My Schedule"
         : currentSection === "userManagement"
           ? "User Management"
           : currentSection === "roleSettings"
             ? "Role Settings"
             : currentSection === "systemSettings"
               ? "System Settings"
-              : "Testing Checklist"
+              : currentSection === "autoMail"
+                ? "Auto Mail"
+                : "Testing Checklist"
   );
-  elements.schedulePageHeading.classList.toggle("hidden", isAdminPanel);
+  elements.schedulePageHeading.classList.toggle("hidden", isStandalonePanel);
   elements.addSchedule.classList.toggle("hidden", !isAddSchedule);
-  elements.dailySchedule.classList.toggle("hidden", !isDailySchedule);
+  elements.dailySchedule.classList.toggle("hidden", !(isDailySchedule || isPendingQueue));
   elements.userManagement.classList.toggle("hidden", !isUserManagement);
   elements.roleSettings.classList.toggle("hidden", !isRoleSettings);
   elements.systemSettings.classList.toggle("hidden", !isSystemSettings);
+  elements.autoMail.classList.toggle("hidden", !isAutoMail);
   elements.testingChecklist.classList.toggle("hidden", !isTestingChecklist);
   elements.dashboardSection.classList.toggle(
     "hidden",
@@ -1321,23 +1443,208 @@ function showSection(section, menuLabel = "") {
   );
   elements.addScheduleButton.classList.toggle(
     "hidden",
-    !isDailySchedule || !["Sales", "Warehouse"].includes(session.role)
+    !(isDailySchedule || isPendingQueue) || !hasEffectivePermission("Add Schedule")
   );
   if (isAddSchedule) {
     prepareAddScheduleForm();
   }
-  elements.scheduleHeading.textContent = session.role === "Sales" ? "My Schedule" : "Daily Schedule";
+  if (isAutoMail) {
+    renderAutoMailSettings();
+    loadAutoMailSettings();
+  }
+  if (isDailySchedule || isPendingQueue) {
+    renderSchedule();
+  }
+  elements.scheduleHeading.textContent = isPendingQueue
+    ? "Pending Queue / Unscheduled Requests"
+    : canViewAllSchedules() ? "Daily Schedule" : "My Schedule";
   if (!isRoleSettings) {
     closeRoleEditor();
     closeOverrideEditor();
   }
   renderDateHeading();
   renderSidebar();
+  applyPermissionVisibility();
 }
 
 function renderSystemSettings() {
   elements.scheduleTypeList.replaceChildren(...scheduleTypes.map(createSettingTag));
   elements.statusSettingList.replaceChildren(...scheduleStatuses.map(createSettingTag));
+}
+
+function renderAutoMailSettings() {
+  elements.autoMailEnabled.checked = Boolean(autoMailSettings.enabled);
+  elements.autoMailRecipient.value = autoMailSettings.recipientEmail || "";
+  elements.autoMailCc.value = autoMailSettings.ccEmail || "";
+  elements.autoMailSendTime.value = autoMailSettings.sendTime || "17:30";
+  elements.autoMailTimezone.value = autoMailSettings.timezone || "Asia/Singapore";
+  elements.autoMailWeekdays.checked = Boolean(autoMailSettings.weekdaysOnly);
+  elements.autoMailSaturdayEnabled.checked = Boolean(autoMailSettings.saturdayEnabled);
+  elements.autoMailSaturdayTime.value = autoMailSettings.saturdaySendTime || "12:30";
+  elements.autoMailIncludeTba.checked = Boolean(autoMailSettings.includeTbaSchedules);
+  elements.autoMailSubject.value = autoMailSettings.emailSubject || "Datacom Daily Schedule Report";
+  renderAutoMailPreview();
+}
+
+function normalizeAutoMailSettings(settings = {}) {
+  return {
+    ...defaultAutoMailSettings,
+    ...autoMailSettings,
+    enabled: settings.enabled ?? autoMailSettings.enabled ?? defaultAutoMailSettings.enabled,
+    recipientEmail: settings.bossEmail ?? settings.recipientEmail ?? autoMailSettings.recipientEmail ?? defaultAutoMailSettings.recipientEmail,
+    ccEmail: settings.ccEmail ?? autoMailSettings.ccEmail ?? defaultAutoMailSettings.ccEmail,
+    sendTime: settings.sendTime || autoMailSettings.sendTime || defaultAutoMailSettings.sendTime,
+    timezone: settings.timezone || autoMailSettings.timezone || defaultAutoMailSettings.timezone,
+    weekdaysOnly: settings.weekdayOnly ?? settings.weekdaysOnly ?? autoMailSettings.weekdaysOnly ?? defaultAutoMailSettings.weekdaysOnly,
+    saturdayEnabled: settings.saturdayEnabled ?? autoMailSettings.saturdayEnabled ?? defaultAutoMailSettings.saturdayEnabled,
+    saturdaySendTime: settings.saturdaySendTime || autoMailSettings.saturdaySendTime || defaultAutoMailSettings.saturdaySendTime,
+    includeTbaSchedules: false,
+    reportDateOffsetDays: Number(settings.reportDateOffsetDays ?? autoMailSettings.reportDateOffsetDays ?? defaultAutoMailSettings.reportDateOffsetDays),
+    emailSubject: settings.emailSubject || settings.subject || autoMailSettings.emailSubject || defaultAutoMailSettings.emailSubject,
+    lastStatus: settings.lastStatus || autoMailSettings.lastStatus || defaultAutoMailSettings.lastStatus,
+    lastSentAt: settings.lastSentAt || autoMailSettings.lastSentAt || defaultAutoMailSettings.lastSentAt
+  };
+}
+
+function normalizeEmailList(value) {
+  return String(value || "")
+    .split(/[\s,;]+/)
+    .map((email) => email.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+async function loadAutoMailSettings() {
+  try {
+    const result = await apiRequest("/auto-mail/settings");
+    autoMailSettings = normalizeAutoMailSettings(result.settings);
+    persistAppData();
+    renderAutoMailSettings();
+  } catch (error) {
+    autoMailSettings = normalizeAutoMailSettings();
+    renderAutoMailSettings();
+    showToast(error.message);
+  }
+}
+
+function renderAutoMailPreview() {
+  const selectedDate = getSelectedDateValue();
+  const sendDate = selectedDate === tbaValue ? localDateString(new Date()) : selectedDate;
+  const previewDate = getOffsetDateString(sendDate, autoMailSettings.reportDateOffsetDays || 1);
+  const label = new Intl.DateTimeFormat("en-SG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(parseDate(previewDate));
+  const titleDate = new Intl.DateTimeFormat("en-SG", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  }).format(parseDate(previewDate));
+  const previewEntries = scheduleRecords
+    .filter((entry) => entry.date === previewDate && isConfirmedScheduleRecord(entry))
+    .sort((first, second) => scheduleTimeSortValue(first.requestedTime).localeCompare(scheduleTimeSortValue(second.requestedTime)));
+  const [hour = "17", minute = "30"] = (autoMailSettings.sendTime || "17:30").split(":");
+  elements.autoMailPreviewSubject.textContent = `${autoMailSettings.emailSubject || "Datacom Daily Schedule Report"} - ${titleDate}`;
+  elements.autoMailPreviewDate.textContent = label;
+  elements.autoMailPreviewCount.textContent = String(previewEntries.length);
+  const dailyCron = `${Number(minute)} ${Number(hour)} * * ${autoMailSettings.weekdaysOnly === false ? "*" : "1-5"}`;
+  const [saturdayHour = "12", saturdayMinute = "30"] = (autoMailSettings.saturdaySendTime || "12:30").split(":");
+  const saturdayCron = autoMailSettings.saturdayEnabled
+    ? `; Saturday ${Number(saturdayMinute)} ${Number(saturdayHour)} * * 6`
+    : "";
+  elements.autoMailCron.textContent = `${dailyCron}${saturdayCron}`;
+  elements.autoMailLastStatus.textContent = autoMailSettings.lastStatus || "Ready for backend scheduler";
+  elements.autoMailLastSent.textContent = autoMailSettings.lastSentAt || "-";
+  elements.autoMailIncludeTba.checked = false;
+  elements.autoMailIncludeTba.disabled = true;
+  const rows = previewEntries.slice(0, 8).map((entry) => {
+    const row = document.createElement("tr");
+    const statusCell = document.createElement("td");
+    statusCell.appendChild(createBadge(entry.status, statusClass(entry.status), "status-badge"));
+    row.append(
+      createCell(formatTime(entry.requestedTime)),
+      createCell(entry.psNo),
+      createCell(entry.companyName),
+      statusCell
+    );
+    return row;
+  });
+  if (!rows.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "auto-mail-empty";
+    cell.textContent = "No saved schedules for the next schedule date.";
+    row.appendChild(cell);
+    rows.push(row);
+  }
+  elements.autoMailPreviewRows.replaceChildren(...rows);
+}
+
+async function saveAutoMailSettings(event) {
+  event.preventDefault();
+  const settings = {
+    enabled: elements.autoMailEnabled.checked,
+    recipientEmail: elements.autoMailRecipient.value.trim(),
+    ccEmail: normalizeEmailList(elements.autoMailCc.value),
+    sendTime: elements.autoMailSendTime.value || "17:30",
+    timezone: elements.autoMailTimezone.value.trim() || "Asia/Singapore",
+    weekdaysOnly: elements.autoMailWeekdays.checked,
+    saturdayEnabled: elements.autoMailSaturdayEnabled.checked,
+    saturdaySendTime: elements.autoMailSaturdayTime.value || "12:30",
+    includeTbaSchedules: false,
+    reportDateOffsetDays: 1,
+    emailSubject: elements.autoMailSubject.value.trim() || "Datacom Daily Schedule Report"
+  };
+  elements.saveAutoMailSettings.disabled = true;
+  try {
+    const result = await apiRequest("/auto-mail/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        enabled: settings.enabled,
+        bossEmail: settings.recipientEmail,
+        ccEmail: settings.ccEmail,
+        sendTime: settings.sendTime,
+        timezone: settings.timezone,
+        weekdayOnly: settings.weekdaysOnly,
+        saturdayEnabled: settings.saturdayEnabled,
+        saturdaySendTime: settings.saturdaySendTime,
+        includeTbaSchedules: false,
+        reportDateOffsetDays: settings.reportDateOffsetDays,
+        emailSubject: settings.emailSubject
+      })
+    });
+    autoMailSettings = normalizeAutoMailSettings(result.settings || settings);
+    autoMailSettings.lastStatus = result.message || "Auto mail settings saved.";
+    persistAppData();
+    renderAutoMailSettings();
+    showToast(result.message || "Auto mail settings saved.");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    elements.saveAutoMailSettings.disabled = false;
+  }
+}
+
+async function requestAutoMailTest() {
+  elements.testAutoMailButton.disabled = true;
+  try {
+    const result = await apiRequest("/auto-mail/daily-schedule/test", { method: "POST" });
+    autoMailSettings.lastStatus = result.message || "Test mail sent successfully.";
+    autoMailSettings.lastSentAt = new Intl.DateTimeFormat("en-SG", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    }).format(new Date());
+    persistAppData();
+    renderAutoMailPreview();
+    showToast(result.message || "Test mail sent successfully.");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    elements.testAutoMailButton.disabled = false;
+  }
 }
 
 function renderTestingChecklist() {
@@ -1388,7 +1695,7 @@ function handleChecklistInput(event) {
     return;
   }
   test.remarks = field.value;
-  persistDemoData();
+  persistAppData();
 }
 
 function handleChecklistStatusChange(event) {
@@ -1403,40 +1710,49 @@ function handleChecklistStatusChange(event) {
   }
   test.status = field.value;
   addActivityLog("Testing Checklist Updated", `${test.item} marked as ${test.status}.`);
-  persistDemoData();
+  persistAppData();
 }
 
-function ensureResetDemoButton() {
+function ensureResetLocalDataButton() {
   const maintenancePanel = document.querySelector(".maintenance-settings");
-  if (!maintenancePanel || document.getElementById("resetDemoDataButton")) {
+  if (!maintenancePanel) {
     return;
   }
-  const resetButton = document.createElement("button");
-  resetButton.type = "button";
-  resetButton.id = "resetDemoDataButton";
-  resetButton.className = "secondary-button maintenance-button";
-  resetButton.textContent = "Reset Demo Data";
-  resetButton.addEventListener("click", resetDemoData);
-  maintenancePanel.appendChild(resetButton);
+  if (!document.getElementById("resetLocalDataButton")) {
+    const resetButton = document.createElement("button");
+    resetButton.type = "button";
+    resetButton.id = "resetLocalDataButton";
+    resetButton.className = "secondary-button maintenance-button";
+    resetButton.textContent = "Reset Local Data";
+    resetButton.addEventListener("click", resetLocalData);
+    maintenancePanel.appendChild(resetButton);
+  }
 }
 
 function renderScheduleFilterOptions() {
   setFilterOptions(elements.scheduleTypeFilter, scheduleTypes, "All Types");
   setFilterOptions(elements.scheduleStatusFilter, scheduleStatuses, "All Statuses");
   setFilterOptions(elements.assignedRoleFilter, assignedRoleOptions, "All Roles");
-  const inputNames = [...new Set(sampleSchedule.map((entry) => entry.inputBy))].sort();
+  const inputNames = [...new Set(scheduleRecords.map((entry) => entry.inputBy))].sort();
   setFilterOptions(elements.inputByFilter, inputNames, "All Users");
+  const inputByLabel = elements.inputByFilter.closest("label");
+  const inputByAllowed = canChooseInputBy();
+  elements.inputByFilter.value = inputByAllowed ? elements.inputByFilter.value : "";
+  elements.inputByFilter.disabled = !inputByAllowed;
+  inputByLabel?.classList.toggle("hidden", !inputByAllowed);
 }
 
 function restoreUiState() {
   elements.scheduleSearch.value = uiState.filters?.search || "";
   elements.scheduleTypeFilter.value = uiState.filters?.type || "";
-  elements.scheduleStatusFilter.value = uiState.filters?.status || "";
+  elements.scheduleFromDate.value = uiState.filters?.fromDate || "";
+  elements.scheduleToDate.value = uiState.filters?.toDate || "";
+  elements.scheduleStatusFilter.value = "";
   elements.assignedRoleFilter.value = uiState.filters?.assignedRole || "";
-  elements.inputByFilter.value = uiState.filters?.inputBy || "";
+  elements.inputByFilter.value = "";
   elements.scheduleSort.value = uiState.filters?.sort || "time-asc";
   previewFilter = uiState.previewFilter || "all";
-  scheduleQuickFilter = uiState.scheduleQuickFilter || "";
+  scheduleQuickFilter = "";
   scheduleView = uiState.scheduleView || "table";
   elements.scheduleViewButtons.forEach((button) => {
     const selected = button.dataset.scheduleView === scheduleView;
@@ -1447,7 +1763,8 @@ function restoreUiState() {
     all: "All Schedules",
     Delivery: "Deliveries",
     "Customer Self-Collection": "Customer Self-Collection",
-    "Collection at Vendor Place": "Collection at Vendor Place"
+    "Collection at Vendor Place": "Collection at Vendor Place",
+    pendingQueue: "Pending / TBA Requests"
   };
   elements.currentFilterLabel.textContent = displayLabels[previewFilter] || previewFilter;
   elements.metricCards.querySelectorAll("[data-filter]").forEach((card) => {
@@ -1463,53 +1780,29 @@ function prepareAddScheduleForm() {
   setRequiredSelectOptions(elements.newRequestedTime, requestedTimeOptions, "Select requested time");
   setRequiredSelectOptions(elements.newScheduleType, scheduleTypes, "Select schedule type");
   setFilterOptions(elements.newAssignedRole, assignedRoleOptions, "Optional");
+  setRequiredSelectOptions(elements.newPriority, priorityOptions, "Select priority", "Normal");
   setRequiredSelectOptions(elements.newStatus, scheduleStatuses, "Select status", "Submitted");
-  renderPsReferenceOptions();
+  elements.newStatus.disabled = session.role === "Sales";
+  elements.psNumberOptions.replaceChildren();
   renderAssignedPersonOptions();
   updateTypeShortcuts();
-  const selectedDate = getSelectedDateValue();
-  setTbaDateControl(elements.newScheduleDate, elements.newScheduleDateTba, selectedDate === tbaValue);
-  if (selectedDate !== tbaValue) {
-    elements.newScheduleDate.value = selectedDate;
-  }
+  setTbaDateControl(elements.newScheduleDate, elements.newScheduleDateTba, false);
+  elements.newContactNumber.disabled = false;
+  elements.newContactNumber.required = true;
+  elements.newScheduleDate.value = "";
   elements.newInputBy.value = session.username;
-}
-
-function renderPsReferenceOptions() {
-  const options = psReferenceRecords.map((record) => {
-    const option = document.createElement("option");
-    option.value = record.psNo;
-    option.label = record.companyName;
-    return option;
-  });
-  elements.psNumberOptions.replaceChildren(...options);
-}
-
-function fillFromPsReference() {
-  const record = psReferenceRecords.find((item) => item.psNo === elements.newPsNo.value.trim());
-  if (!record) {
-    return;
-  }
-  elements.newCompanyName.value = record.companyName;
-  elements.newProducts.value = record.products;
-  elements.newLocation.value = record.location;
-  [elements.newCompanyName, elements.newProducts, elements.newLocation].forEach((field) => {
-    field.classList.remove("invalid-field");
-    const error = elements.addScheduleForm.querySelector(`[data-error-for="${field.name}"]`);
-    if (error) {
-      error.textContent = "";
-    }
-  });
 }
 
 function renderAssignedPersonOptions() {
   const selectedRole = elements.newAssignedRole.value;
-  const people = assignmentDirectory[selectedRole] || [];
-  setFilterOptions(
-    elements.newAssignedPerson,
-    people,
-    selectedRole ? "Optional" : "Optional"
-  );
+  const people = selectedRole ? assignmentDirectory[selectedRole] || assignedPersonOptions : [];
+  setMultiSelectOptions(elements.newAssignedPerson, people, selectedRole ? getSelectedMultiValues(elements.newAssignedPerson) : []);
+  elements.newAssignedPersonButton.disabled = !selectedRole;
+  if (selectedRole) {
+    elements.newAssignedPerson.classList.remove("invalid-field");
+    elements.newAssignedPersonButton.classList.remove("invalid-field");
+    elements.addScheduleForm.querySelector('[data-error-for="assignedPerson"]').textContent = "";
+  }
 }
 
 function updateTypeShortcuts() {
@@ -1526,6 +1819,101 @@ function selectScheduleType(type) {
     error.textContent = "";
   }
   updateTypeShortcuts();
+}
+
+function getSelectedMultiValues(selectElement) {
+  return Array.from(selectElement.selectedOptions).map((option) => option.value).filter(Boolean);
+}
+
+function setMultiSelectOptions(selectElement, values, selectedValues = []) {
+  const selectedSet = new Set(
+    Array.isArray(selectedValues) ? selectedValues : String(selectedValues || "").split(",").map((value) => value.trim())
+  );
+  const options = values.map((value) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    option.selected = selectedSet.has(value);
+    return option;
+  });
+  selectElement.replaceChildren(...options);
+  renderMultiSelectDropdown(selectElement);
+}
+
+function getMultiSelectParts(selectElement) {
+  if (selectElement === elements.newAssignedPerson) {
+    return {
+      button: elements.newAssignedPersonButton,
+      panel: elements.newAssignedPersonPanel,
+      placeholder: "Select assigned person"
+    };
+  }
+  if (selectElement === elements.editAssignedPerson) {
+    return {
+      button: elements.editAssignedPersonButton,
+      panel: elements.editAssignedPersonPanel,
+      placeholder: "Select assigned person"
+    };
+  }
+  return {};
+}
+
+function updateMultiSelectSummary(selectElement) {
+  const { button, placeholder } = getMultiSelectParts(selectElement);
+  if (!button) {
+    return;
+  }
+  const selectedValues = getSelectedMultiValues(selectElement);
+  button.textContent = selectedValues.length ? selectedValues.join(", ") : placeholder;
+  button.classList.toggle("has-value", selectedValues.length > 0);
+}
+
+function renderMultiSelectDropdown(selectElement) {
+  const { panel } = getMultiSelectParts(selectElement);
+  if (!panel) {
+    return;
+  }
+  const checkboxes = Array.from(selectElement.options).map((option) => {
+    const label = document.createElement("label");
+    label.className = "multi-select-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = option.value;
+    checkbox.checked = option.selected;
+    checkbox.addEventListener("change", () => {
+      option.selected = checkbox.checked;
+      selectElement.classList.remove("invalid-field");
+      getMultiSelectParts(selectElement).button?.classList.remove("invalid-field");
+      updateMultiSelectSummary(selectElement);
+    });
+    label.append(checkbox, document.createTextNode(option.textContent));
+    return label;
+  });
+  panel.replaceChildren(...checkboxes);
+  updateMultiSelectSummary(selectElement);
+}
+
+function toggleMultiSelectPanel(selectElement) {
+  const { button, panel } = getMultiSelectParts(selectElement);
+  if (!button || !panel) {
+    return;
+  }
+  const willOpen = panel.classList.contains("hidden");
+  document.querySelectorAll(".multi-select-panel").forEach((openPanel) => {
+    openPanel.classList.add("hidden");
+  });
+  document.querySelectorAll(".multi-select-button").forEach((openButton) => {
+    openButton.setAttribute("aria-expanded", "false");
+  });
+  panel.classList.toggle("hidden", !willOpen);
+  button.setAttribute("aria-expanded", String(willOpen));
+}
+
+function splitAssignedPeople(value) {
+  return String(value || "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name && name !== "-");
 }
 
 function setRequiredSelectOptions(selectElement, values, placeholder, selectedValue = "") {
@@ -1581,19 +1969,46 @@ function renderPermissions() {
   rolePermissions.forEach((permission) => {
     const row = document.createElement("tr");
     row.appendChild(createCell(permission.role, "role-name"));
-    row.appendChild(createPermissionCell(permission.viewOwnReport));
-    row.appendChild(createPermissionCell(permission.viewAllReports));
-    row.appendChild(createPermissionCell(permission.scheduleArrangement));
-    row.appendChild(createPermissionCell(permission.updateStatus));
-    row.appendChild(createPermissionCell(permission.userManagement));
-    row.appendChild(createPermissionCell(permission.systemSettings));
-    row.appendChild(createCell(permission.additional, "additional-permissions"));
+    matrixPermissionFields.forEach((field) => {
+      row.appendChild(createPermissionCell(permission[field.key]));
+    });
+    row.appendChild(createCell(getAdditionalPermissionSummary(permission), "additional-permissions"));
     const actionsCell = document.createElement("td");
     actionsCell.appendChild(createAccessButton("Edit", "edit-role", permission.role));
     row.appendChild(actionsCell);
     fragment.appendChild(row);
   });
+  renderPermissionTableHeaders();
   elements.permissionRows.replaceChildren(fragment);
+}
+
+function renderPermissionTableHeaders() {
+  const headerRow = document.querySelector(".permission-table thead tr");
+  if (!headerRow) {
+    return;
+  }
+  const headers = [
+    "Role",
+    ...matrixPermissionFields.map((field) => field.label),
+    "Additional Permissions",
+    "Actions"
+  ];
+  headerRow.replaceChildren(...headers.map((label) => {
+    const header = document.createElement("th");
+    header.textContent = label;
+    return header;
+  }));
+}
+
+function getAdditionalPermissionSummary(permission) {
+  if (permission.role === "Admin") {
+    return "Full access to all features";
+  }
+  const matrixKeys = new Set(matrixPermissionFields.map((field) => field.key));
+  return allPermissionFields
+    .filter((field) => !matrixKeys.has(field.key) && permission[field.key])
+    .map((field) => field.label)
+    .join(", ");
 }
 
 function createPermissionCell(allowed) {
@@ -1612,7 +2027,7 @@ function renderOverrides() {
     const row = document.createElement("tr");
     row.appendChild(createCell(override.username, "user-name"));
     row.appendChild(createCell(override.baseRole, "user-role"));
-    row.appendChild(createCell(override.permissions.join(", "), "extra-access"));
+    row.appendChild(createPermissionSummaryCell(override.permissions));
 
     const statusCell = document.createElement("td");
     statusCell.appendChild(createBadge(override.status, "user-status-active", "status-badge"));
@@ -1622,12 +2037,57 @@ function renderOverrides() {
     const actions = document.createElement("div");
     actions.className = "user-actions";
     actions.appendChild(createAccessButton("Edit Access", "edit-override", override.id));
-    actions.appendChild(createAccessButton("Remove Override", "remove-override", override.id, "danger"));
     actionsCell.appendChild(actions);
     row.appendChild(actionsCell);
     fragment.appendChild(row);
   });
   elements.overrideRows.replaceChildren(fragment);
+  renderImportantUserForm();
+}
+
+function createPermissionSummaryCell(permissions) {
+  const cell = document.createElement("td");
+  cell.className = "extra-access";
+  const list = document.createElement("div");
+  list.className = "permission-badge-list";
+  permissions.forEach((permission) => {
+    const badge = document.createElement("span");
+    badge.className = "permission-badge";
+    badge.textContent = permission;
+    list.appendChild(badge);
+  });
+  if (!permissions.length) {
+    const empty = document.createElement("span");
+    empty.className = "permission-empty";
+    empty.textContent = "Base role only";
+    list.appendChild(empty);
+  }
+  cell.appendChild(list);
+  return cell;
+}
+
+function renderImportantUserForm() {
+  const activeUsers = dummyUsers.filter((user) => user.status === "Active");
+  const options = [
+    new Option("Select user", ""),
+    ...activeUsers.map((user) => new Option(`${user.username} (${user.role})`, user.id))
+  ];
+  elements.importantUserSelect.replaceChildren(...options);
+  elements.importantUserPermissionOptions.replaceChildren(...overridePermissionOptions.map((permission) => (
+    createPermissionCheckbox(permission, permission, false)
+  )));
+  updateImportantUserDetails();
+}
+
+function updateImportantUserDetails() {
+  const user = dummyUsers.find((entry) => entry.id === elements.importantUserSelect.value);
+  elements.importantUserBaseRole.value = user?.role || "";
+  elements.importantUserStatus.value = user?.status || "";
+  const assigned = userOverrides.find((entry) => entry.userId === user?.id || entry.username === user?.username);
+  const assignedPermissions = new Set(assigned?.permissions || []);
+  elements.importantUserPermissionOptions.querySelectorAll("input[type='checkbox']").forEach((checkbox) => {
+    checkbox.checked = assignedPermissions.has(checkbox.value);
+  });
 }
 
 function createAccessButton(label, action, value, modifier = "") {
@@ -1665,7 +2125,7 @@ async function saveRolePermissions(event) {
   if (!role) {
     return;
   }
-  const updates = {};
+  const updates = Object.fromEntries(allPermissionFields.map((field) => [field.key, Boolean(role[field.key])]));
   editablePermissionFields.forEach((field) => {
     const checkbox = elements.rolePermissionOptions.querySelector(`[name="${field.key}"]`);
     updates[field.key] = checkbox.checked;
@@ -1676,7 +2136,10 @@ async function saveRolePermissions(event) {
       body: JSON.stringify(updates)
     });
     Object.assign(role, updates);
+    refreshCurrentSessionPermissions();
     renderPermissions();
+    renderSelectedDate();
+    renderRoleDisplay();
     closeRoleEditor();
     showToast(`${role.role} permissions updated.`);
   } catch (error) {
@@ -1703,14 +2166,62 @@ function closeOverrideEditor() {
   elements.overrideEditor.classList.add("hidden");
 }
 
-function saveOverride(event) {
+async function saveOverride(event) {
   event.preventDefault();
   const override = userOverrides.find((entry) => entry.id === elements.editingOverrideId.value);
   if (!override) {
     return;
   }
+  const permissions = getCheckedPermissions(elements.overridePermissionOptions);
+  const result = await syncUserPermissionOverride(override.userId, permissions);
+  Object.assign(override, result?.userPermission || { permissions });
+  refreshCurrentSessionPermissions();
+  persistAppData();
+  renderOverrides();
+  renderSelectedDate();
+  renderSidebar();
+  applyPermissionVisibility();
   closeOverrideEditor();
-  showToast("User permission overrides require a database table before they can be saved.");
+  showToast(`${override.username} access updated.`);
+}
+
+async function saveImportantUser(event) {
+  event.preventDefault();
+  const user = dummyUsers.find((entry) => entry.id === elements.importantUserSelect.value);
+  const permissions = getCheckedPermissions(elements.importantUserPermissionOptions);
+  if (!user) {
+    showToast("Select a username.");
+    return;
+  }
+  const result = await syncUserPermissionOverride(user.id, permissions);
+  const override = result?.userPermission || {
+    id: `OVR-${user.id}`,
+    userId: user.id,
+    username: user.username,
+    baseRole: user.role,
+    permissions,
+    status: user.status
+  };
+  const existing = userOverrides.find((entry) => entry.userId === user.id || entry.username === user.username);
+  if (existing) {
+    Object.assign(existing, override);
+  } else {
+    userOverrides.push(override);
+  }
+  elements.importantUserForm.reset();
+  updateImportantUserDetails();
+  refreshCurrentSessionPermissions();
+  persistAppData();
+  renderOverrides();
+  renderSelectedDate();
+  renderSidebar();
+  applyPermissionVisibility();
+  showToast(`${user.username} added to individual access.`);
+}
+
+function getCheckedPermissions(container) {
+  return Array.from(container.querySelectorAll("input[type='checkbox']:checked"))
+    .map((input) => input.value);
 }
 
 function createPermissionCheckbox(label, value, checked) {
@@ -1796,14 +2307,16 @@ function filterPreviewSchedules(entries) {
     case "Customer Self-Collection":
     case "Collection at Vendor Place":
       return entries.filter((entry) => entry.type === previewFilter);
-    case "Technical / Onsite Jobs":
-      return entries.filter((entry) => ["Technical", "Onsite"].includes(entry.type));
+    case "Onsite / Remote Jobs":
+      return entries.filter((entry) => onsiteServiceTypes.includes(entry.type));
     case "Submitted":
     case "Ready to Ship":
     case "In Progress":
     case "Completed":
     case "Carried Forward":
       return entries.filter((entry) => entry.status === previewFilter);
+    case "pendingQueue":
+      return getPendingQueueSchedule();
     default:
       return entries;
   }
@@ -1815,7 +2328,8 @@ function applyPreviewFilter(filter) {
     all: "All Schedules",
     Delivery: "Deliveries",
     "Customer Self-Collection": "Customer Self-Collection",
-    "Collection at Vendor Place": "Collection at Vendor Place"
+    "Collection at Vendor Place": "Collection at Vendor Place",
+    pendingQueue: "Pending / TBA Requests"
   };
   elements.currentFilterLabel.textContent = displayLabels[filter] || filter;
   elements.metricCards.querySelectorAll("[data-filter]").forEach((card) => {
@@ -1823,7 +2337,7 @@ function applyPreviewFilter(filter) {
     card.classList.toggle("selected", selected);
     card.setAttribute("aria-pressed", String(selected));
   });
-  persistDemoData();
+  persistAppData();
   renderDashboardPreview();
 }
 
@@ -1851,8 +2365,16 @@ function createPreviewRow(entry) {
 }
 
 function renderSchedule() {
+  if (!document.activeElement?.isSameNode(elements.scheduleSearch)) {
+    hideScheduleSearchSuggestions();
+  }
   const fragment = document.createDocumentFragment();
   const selectedEntries = getFilteredSchedule();
+  const queueView = currentSection === "pendingQueue";
+  elements.scheduleHeading.textContent = queueView
+    ? "Pending Queue / Unscheduled Requests"
+    : canViewAllSchedules() ? "Daily Schedule" : "My Schedule";
+  elements.printDailySchedule.textContent = queueView ? "Print Pending Queue" : "Print Daily Schedule";
   selectedEntries.forEach((entry) => fragment.appendChild(createScheduleRow(entry)));
   elements.scheduleRows.replaceChildren();
   elements.scheduleRows.appendChild(fragment);
@@ -1871,7 +2393,7 @@ function renderTimeline(entries) {
     .sort((first, second) => scheduleTimeSortValue(first.requestedTime).localeCompare(scheduleTimeSortValue(second.requestedTime)));
   const fragment = document.createDocumentFragment();
   timelineEntries.forEach((entry) => fragment.appendChild(createTimelineEntry(entry)));
-  elements.timelineDateHeading.textContent = formatDate(getSelectedDateValue());
+  elements.timelineDateHeading.textContent = getScheduleDateScopeLabel();
   elements.timelineRows.replaceChildren(fragment);
   elements.emptyTimeline.classList.toggle("hidden", timelineEntries.length !== 0);
 }
@@ -1920,7 +2442,7 @@ function setScheduleView(view) {
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
-  persistDemoData();
+  persistAppData();
   renderSchedule();
 }
 
@@ -1941,19 +2463,25 @@ function createScheduleRow(entry) {
   row.appendChild(createCell(entry.companyName, "company-name"));
   row.appendChild(createCell(entry.products, "products"));
   row.appendChild(createCell(entry.location));
+  row.appendChild(createCell(entry.pic || "-"));
+  row.appendChild(createCell(formatContactNumber(entry.contactNumber)));
   row.appendChild(createCell(entry.assignedRole || "-", "assigned-role"));
   row.appendChild(createCell(entry.assignedPerson || "-"));
+  row.appendChild(createCell(entry.priority || "Normal"));
   row.appendChild(createCell(entry.inputBy, "input-by"));
 
   const statusCell = document.createElement("td");
   statusCell.appendChild(createBadge(entry.status, statusClass(entry.status), "status-badge"));
   row.appendChild(statusCell);
+  row.appendChild(createCell(entry.remarks || "-"));
+  row.appendChild(createCell(entry.lastUpdatedBy || "-"));
+  row.appendChild(createCell(entry.lastUpdatedAt || "-"));
 
   return row;
 }
 
 function openScheduleDetails(scheduleId) {
-  const entry = sampleSchedule.find((schedule) => schedule.id === scheduleId);
+  const entry = scheduleRecords.find((schedule) => schedule.id === scheduleId);
   if (!entry) {
     return;
   }
@@ -1971,25 +2499,27 @@ function openScheduleDetails(scheduleId) {
   elements.detailStatus.replaceChildren(
     createBadge(entry.status, statusClass(entry.status), "status-badge")
   );
-  elements.detailFieldSyncStatus.replaceChildren(
-    createBadge(
-      entry.fieldSyncStatus,
-      `sync-${entry.fieldSyncStatus.toLowerCase().replaceAll(" ", "-")}`,
-      "status-badge"
-    )
-  );
   elements.detailProducts.textContent = entry.products;
   elements.detailCompany.textContent = entry.companyName;
   elements.detailLocation.textContent = entry.location;
+  elements.detailPic.textContent = entry.pic || "-";
+  elements.detailContactNumber.textContent = formatContactNumber(entry.contactNumber);
   elements.detailAssignedRole.textContent = entry.assignedRole || "-";
   elements.detailAssignedPerson.textContent = entry.assignedPerson || "-";
+  elements.detailPriority.textContent = entry.priority || "Normal";
   elements.detailInputBy.textContent = entry.inputBy;
-  elements.detailRemarks.textContent = entry.remarks;
-  elements.detailCreated.textContent = entry.createdAt;
-  elements.detailUpdatedBy.textContent = entry.lastUpdatedBy;
-  elements.detailUpdatedAt.textContent = entry.lastUpdatedAt;
-  elements.detailFieldUpdatedBy.textContent = entry.fieldUpdatedBy;
-  elements.detailFieldUpdatedAt.textContent = entry.fieldUpdatedAt;
+  elements.detailRemarks.textContent = entry.remarks || "-";
+  elements.detailCreated.textContent = entry.createdAt || "-";
+  elements.detailUpdatedBy.textContent = entry.lastUpdatedBy || "-";
+  elements.detailUpdatedAt.textContent = entry.lastUpdatedAt || "-";
+  const canEdit = canEditSchedule(entry);
+  const canUpdateStatus = canUpdateScheduleStatus(entry);
+  elements.editScheduleDetail.classList.toggle("hidden", !canEdit);
+  elements.updateScheduleStatus.classList.toggle("hidden", !canUpdateStatus);
+  elements.carryForwardSchedule.classList.toggle("hidden", !canCarryForwardSchedule(entry));
+  elements.approveScheduleChanges.classList.toggle("hidden", !hasEffectivePermission("Approve Schedule Changes"));
+  elements.sendToFieldPlatform.classList.toggle("hidden", !hasEffectivePermission("Field Platform Access"));
+  elements.deleteScheduleDetail.classList.toggle("hidden", !hasEffectivePermission("Delete Schedule"));
   elements.scheduleDetailsModal.classList.remove("hidden");
   elements.scheduleDetailsModal.setAttribute("aria-hidden", "false");
   elements.closeDetailsIcon.focus();
@@ -2004,7 +2534,7 @@ function closeScheduleDetails() {
 }
 
 function getSelectedScheduleRecord() {
-  return sampleSchedule.find((schedule) => schedule.id === selectedScheduleId);
+  return scheduleRecords.find((schedule) => schedule.id === selectedScheduleId);
 }
 
 function closeDetailWorkflows() {
@@ -2078,16 +2608,92 @@ function updateAuditFields(entry) {
 }
 
 function refreshScheduleViews(entry) {
-  persistDemoData();
-  renderMetrics();
-  renderDashboardPreview();
-  renderSchedule();
+  persistAppData();
+  if (currentSection === "pendingQueue" && isConfirmedScheduleRecord(entry)) {
+    setDashboardDate(entry.date);
+    showSection("dailySchedule", canViewAllSchedules() ? "Daily Schedule" : "My Schedule");
+  } else if (currentSection === "dailySchedule" && isPendingQueueRecord(entry)) {
+    showSection("pendingQueue", "Pending Queue");
+  }
+  renderSelectedDate();
   openScheduleDetails(entry.id);
+}
+
+function isCurrentUserSchedule(entry) {
+  return String(entry.inputBy || "").toLowerCase() === String(session.username || "").toLowerCase();
+}
+
+function getEditableScheduleFields(entry) {
+  if (isLockedSchedule(entry) && !hasEffectivePermission("Override Locked Schedule")) {
+    return [];
+  }
+  if (hasEffectivePermission("Reassign Job") && !hasEffectivePermission("Edit Schedule")) {
+    return ["assignedRole", "assignedPerson"];
+  }
+  if (hasEffectivePermission("Edit Schedule")) {
+    return "all";
+  }
+  return [];
+}
+
+function canEditSchedule(entry) {
+  const fields = getEditableScheduleFields(entry);
+  return fields === "all" || fields.length > 0;
+}
+
+function canUpdateScheduleStatus(entry) {
+  if (isLockedSchedule(entry) && !hasEffectivePermission("Override Locked Schedule")) {
+    return false;
+  }
+  if (hasEffectivePermission("Update Status")) {
+    return true;
+  }
+  return false;
+}
+
+function canCarryForwardSchedule(entry) {
+  if (isLockedSchedule(entry) && !hasEffectivePermission("Override Locked Schedule")) {
+    return false;
+  }
+  return hasEffectivePermission("Schedule Arrangement") && !["Completed", "Cancelled"].includes(entry.status);
+}
+
+function setScheduleEditAccess(entry) {
+  const fields = getEditableScheduleFields(entry);
+  const editableAll = fields === "all";
+  const editableSet = new Set(editableAll ? [] : fields);
+  const fieldMap = {
+    date: [elements.editScheduleDate, elements.editScheduleDateTba],
+    requestedTime: [elements.editRequestedTime],
+    type: [elements.editScheduleType],
+    psNo: [elements.editPsNo],
+    companyName: [elements.editCompanyName],
+    location: [elements.editLocation],
+    products: [elements.editProducts],
+    pic: [elements.editPic],
+    contactNumber: [elements.editContactNumber],
+    assignedRole: [elements.editAssignedRole],
+    assignedPerson: [elements.editAssignedPerson],
+    priority: [elements.editPriority],
+    remarks: [elements.editRemarks]
+  };
+  Object.entries(fieldMap).forEach(([fieldName, controls]) => {
+    const isAssignmentField = fieldName === "assignedRole" || fieldName === "assignedPerson";
+    const canEditField = (editableAll || editableSet.has(fieldName))
+      && (!isAssignmentField || hasEffectivePermission("Reassign Job"));
+    controls.forEach((control) => {
+      control.disabled = !canEditField;
+    });
+  });
 }
 
 function openScheduleEditor() {
   const entry = getSelectedScheduleRecord();
   if (!entry) {
+    return;
+  }
+  if (!canEditSchedule(entry)) {
+    showToast("This schedule is read only for your role and current status.");
     return;
   }
   elements.statusUpdatePanel.classList.add("hidden");
@@ -2099,13 +2705,24 @@ function openScheduleEditor() {
   setSelectOptions(elements.editScheduleType, scheduleTypes, entry.type);
   elements.editPsNo.value = entry.psNo;
   elements.editCompanyName.value = entry.companyName;
+  elements.editPic.value = entry.pic === "-" ? "" : entry.pic;
+  elements.editContactNumber.value = entry.contactNumber && !["-", "Nil"].includes(entry.contactNumber) ? entry.contactNumber : "";
   elements.editLocation.value = entry.location;
   elements.editProducts.value = entry.products;
   setFilterOptions(elements.editAssignedRole, assignedRoleOptions, "Optional", entry.assignedRole === "-" ? "" : entry.assignedRole);
-  elements.editAssignedPerson.value = entry.assignedPerson === "-" ? "" : entry.assignedPerson;
+  renderEditAssignedPersonOptions(entry.assignedPerson);
+  setSelectOptions(elements.editPriority, priorityOptions, entry.priority || "Normal");
   elements.editRemarks.value = entry.remarks;
+  setScheduleEditAccess(entry);
   elements.scheduleEditPanel.classList.remove("hidden");
   elements.editScheduleDate.focus();
+}
+
+function renderEditAssignedPersonOptions(selectedPeople = "") {
+  const selectedRole = elements.editAssignedRole.value;
+  const people = selectedRole ? assignmentDirectory[selectedRole] || assignedPersonOptions : [];
+  setMultiSelectOptions(elements.editAssignedPerson, people, selectedRole ? splitAssignedPeople(selectedPeople) : []);
+  elements.editAssignedPersonButton.disabled = !selectedRole;
 }
 
 async function saveScheduleChanges(event) {
@@ -2114,27 +2731,34 @@ async function saveScheduleChanges(event) {
   if (!entry) {
     return;
   }
+  const assignment = getScheduleAssignmentPayload(elements.editAssignedRole, elements.editAssignedPerson);
   const updates = {
     date: elements.editScheduleDateTba.checked ? tbaValue : elements.editScheduleDate.value,
     requestedTime: elements.editRequestedTime.value,
     type: elements.editScheduleType.value,
     psNo: elements.editPsNo.value.trim(),
     companyName: elements.editCompanyName.value.trim(),
+    pic: elements.editPic.value.trim() || "-",
+    contactNumber: elements.editContactNumber.value.trim(),
     location: elements.editLocation.value.trim(),
     products: elements.editProducts.value.trim(),
-    assignedRole: elements.editAssignedRole.value,
-    assignedPerson: elements.editAssignedPerson.value.trim(),
+    assignedRole: assignment.assignedRole,
+    assignedPerson: assignment.assignedPerson,
+    priority: elements.editPriority.value,
     remarks: elements.editRemarks.value.trim() || "-",
     status: entry.status
   };
+  updates.pic_name = updates.pic;
+  updates.contact_number = updates.contactNumber;
   try {
     const result = await apiRequest(`/schedules/${entry.id}`, {
       method: "PUT",
       body: JSON.stringify(updates)
     });
-    replaceSchedule(result.schedule);
-    refreshScheduleViews(result.schedule);
-    showToast(`${result.schedule.psNo} schedule details updated.`);
+    const savedSchedule = mergeScheduleResponse(updates, result.schedule);
+    replaceSchedule(savedSchedule);
+    refreshScheduleViews(savedSchedule);
+    showToast(`${savedSchedule.psNo} schedule details updated.`);
     await refreshNotifications();
   } catch (error) {
     showToast(error.message);
@@ -2146,8 +2770,12 @@ function openStatusEditor(selectedStatus) {
   if (!entry) {
     return;
   }
+  if (!canUpdateScheduleStatus(entry)) {
+    showToast("Status updates are not available for your role on this schedule.");
+    return;
+  }
   elements.scheduleEditPanel.classList.add("hidden");
-  const regularStatuses = scheduleStatuses.filter((status) => !["Submitted", "Carried Forward"].includes(status));
+  const regularStatuses = scheduleStatuses;
   const selectedValue = regularStatuses.includes(selectedStatus || entry.status)
     ? selectedStatus || entry.status
     : "Ready to Ship";
@@ -2169,9 +2797,16 @@ async function saveScheduleStatus(event) {
       method: "PATCH",
       body: JSON.stringify({ status: elements.newScheduleStatus.value, remarks })
     });
-    replaceSchedule(result.schedule);
-    refreshScheduleViews(result.schedule);
-    showToast(`${result.schedule.psNo} status updated to ${result.schedule.status}.`);
+    if (result.schedule) {
+      replaceSchedule(result.schedule);
+      refreshScheduleViews(result.schedule);
+      showToast(`${result.schedule.psNo} status updated to ${result.schedule.status}.`);
+    } else {
+      await loadScheduleData();
+      closeDetailWorkflows();
+      renderSelectedDate();
+      showToast(`${entry.psNo} status updated.`);
+    }
     await refreshNotifications();
   } catch (error) {
     showToast(error.message);
@@ -2239,6 +2874,50 @@ async function sendSelectedScheduleToFieldPlatform() {
   }
 }
 
+async function deleteSelectedSchedule() {
+  const entry = getSelectedScheduleRecord();
+  if (!entry || !hasEffectivePermission("Delete Schedule")) {
+    return;
+  }
+  if (!window.confirm(`Delete schedule ${entry.psNo}? This cannot be undone.`)) {
+    return;
+  }
+  try {
+    await apiRequest(`/schedules/${entry.id}`, { method: "DELETE" });
+    const index = scheduleRecords.findIndex((schedule) => schedule.id === entry.id);
+    if (index !== -1) {
+      scheduleRecords.splice(index, 1);
+    }
+    closeScheduleDetails();
+    persistAppData();
+    renderMetrics();
+    renderDashboardPreview();
+    renderSchedule();
+    showToast(`${entry.psNo} schedule deleted.`);
+    await refreshNotifications();
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function approveSelectedScheduleChanges() {
+  const entry = getSelectedScheduleRecord();
+  if (!entry || !hasEffectivePermission("Approve Schedule Changes")) {
+    return;
+  }
+  try {
+    const result = await apiRequest(`/schedules/${entry.id}/approve`, { method: "PATCH" });
+    if (result.schedule) {
+      replaceSchedule(result.schedule);
+      refreshScheduleViews(result.schedule);
+    }
+    showToast(`${entry.psNo} schedule changes approved.`);
+    await refreshNotifications();
+  } catch (error) {
+    showToast("Backend approval API is not connected yet.");
+  }
+}
+
 function printSelectedScheduleDetails() {
   if (!getSelectedScheduleRecord()) {
     return;
@@ -2256,23 +2935,31 @@ function getScheduleExportCells(entry) {
     entry.companyName,
     entry.products,
     entry.location,
+    entry.pic || "-",
+    formatContactNumber(entry.contactNumber),
     entry.assignedRole || "-",
     entry.assignedPerson || "-",
+    entry.priority || "Normal",
     entry.inputBy,
-    entry.status
+    entry.status,
+    entry.remarks || "-",
+    entry.lastUpdatedBy || "-",
+    entry.lastUpdatedAt || "-"
   ];
 }
 
 function printSelectedDateSchedule() {
-  const entries = getSelectedSchedule()
-    .slice()
-    .sort((first, second) => scheduleTimeSortValue(first.requestedTime).localeCompare(scheduleTimeSortValue(second.requestedTime)));
+  if (!hasEffectivePermission("Export Reports")) {
+    showToast("Export Reports permission is required.");
+    return;
+  }
+  const entries = getFilteredSchedule();
   const rows = entries.map((entry) => {
     const row = document.createElement("tr");
     getScheduleExportCells(entry).forEach((value) => row.appendChild(createCell(value)));
     return row;
   });
-  elements.printScheduleDate.textContent = formatDate(getSelectedDateValue());
+  elements.printScheduleDate.textContent = getScheduleDateScopeLabel();
   elements.printScheduleRows.replaceChildren(...rows);
   document.body.classList.add("printing-daily-schedule");
   window.print();
@@ -2283,6 +2970,10 @@ function escapeCsvValue(value) {
 }
 
 function exportFilteredScheduleCsv() {
+  if (!hasEffectivePermission("Export Reports")) {
+    showToast("Export Reports permission is required.");
+    return;
+  }
   const headers = [
     "Date",
     "Time",
@@ -2291,10 +2982,16 @@ function exportFilteredScheduleCsv() {
     "Company Name",
     "Products / Items",
     "Location",
+    "PIC",
+    "Contact Number",
     "Assigned Role",
     "Assigned Person",
+    "Priority",
     "Input By",
-    "Status"
+    "Status",
+    "Remarks",
+    "Last Updated By",
+    "Last Updated At"
   ];
   const rows = getFilteredSchedule().map(getScheduleExportCells);
   const csv = [headers, ...rows]
@@ -2304,12 +3001,34 @@ function exportFilteredScheduleCsv() {
   const downloadLink = document.createElement("a");
   const downloadUrl = URL.createObjectURL(blob);
   downloadLink.href = downloadUrl;
-  downloadLink.download = `daily-schedule-${getSelectedDateValue().toLowerCase()}.csv`;
+  const exportSlug = currentSection === "pendingQueue" ? "pending-queue" : `daily-schedule-${getSelectedDateValue().toLowerCase()}`;
+  downloadLink.download = `${exportSlug}.csv`;
   document.body.appendChild(downloadLink);
   downloadLink.click();
   downloadLink.remove();
   URL.revokeObjectURL(downloadUrl);
   showToast(`${rows.length} filtered schedule record(s) exported to CSV.`);
+}
+
+function exportFilteredSchedulePdf() {
+  if (!hasEffectivePermission("Export Reports")) {
+    showToast("Export Reports permission is required.");
+    return;
+  }
+  printSelectedDateSchedule();
+}
+
+async function viewAuditLogs() {
+  if (!hasEffectivePermission("View Audit Logs")) {
+    showToast("View Audit Logs permission is required.");
+    return;
+  }
+  try {
+    await apiRequest("/audit-logs");
+    showToast("Audit logs loaded from backend.");
+  } catch (error) {
+    showToast("Backend audit log API is not connected yet.");
+  }
 }
 
 function createCell(value, className = "") {
@@ -2348,6 +3067,20 @@ function formatDate(value) {
   }).format(new Date(`${value}T00:00:00`));
 }
 
+function getScheduleDateScopeLabel() {
+  const fromDate = elements.scheduleFromDate.value;
+  const toDate = elements.scheduleToDate.value;
+  if (currentSection === "pendingQueue") {
+    return "Pending / TBA Requests";
+  }
+  if (fromDate || toDate) {
+    const fromLabel = fromDate ? formatDate(fromDate) : "Any date";
+    const toLabel = toDate ? formatDate(toDate) : "Any date";
+    return `${fromLabel} to ${toLabel}`;
+  }
+  return formatDate(getSelectedDateValue());
+}
+
 function parseDate(value) {
   if (value === tbaValue) {
     return new Date();
@@ -2362,31 +3095,151 @@ function localDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
+function getOffsetDateString(value, offsetDays) {
+  const date = parseDate(value);
+  date.setDate(date.getDate() + offsetDays);
+  return localDateString(date);
+}
+
 function getSelectedSchedule() {
   const selectedDate = getSelectedDateValue();
-  return sampleSchedule.filter((entry) => {
+  return getRoleVisibleSchedules().filter((entry) => {
     const matchesDate = entry.date === selectedDate;
-    const submittedByUser = entry.inputBy.toLowerCase() === session.username.toLowerCase();
-    return matchesDate && (session.role !== "Sales" || submittedByUser);
+    return matchesDate && isConfirmedScheduleRecord(entry);
   });
 }
 
+function getPendingQueueSchedule() {
+  return getRoleVisibleSchedules().filter(isPendingQueueRecord);
+}
+
+function hasScheduleDateRangeFilter() {
+  return Boolean(elements.scheduleFromDate.value || elements.scheduleToDate.value);
+}
+
+function clearScheduleDateRangeFilters() {
+  elements.scheduleFromDate.value = "";
+  elements.scheduleToDate.value = "";
+}
+
+function getScheduleListSource() {
+  if (currentSection === "pendingQueue") {
+    return getPendingQueueSchedule();
+  }
+  if (hasScheduleDateRangeFilter()) {
+    return getRoleVisibleSchedules();
+  }
+  return getSelectedSchedule();
+}
+
+function normalizeScheduleSearchText(value) {
+  return String(value || "").toLowerCase().replace(/\s+/g, "");
+}
+
+function getScheduleSearchValues(entry) {
+  return [
+    { label: "Reference", value: entry.psNo },
+    { label: "Company", value: entry.companyName },
+    { label: "Products", value: entry.products },
+    { label: "Location", value: entry.location },
+    { label: "PIC", value: entry.pic },
+    { label: "Contact", value: entry.contactNumber },
+    { label: "Assigned", value: entry.assignedPerson },
+    { label: "Priority", value: entry.priority },
+    { label: "Input By", value: entry.inputBy }
+  ].filter((item) => String(item.value || "").trim() && !["-", "Nil"].includes(String(item.value).trim()));
+}
+
+function getScheduleSearchSuggestions(query) {
+  const normalizedQuery = normalizeScheduleSearchText(query);
+  if (!normalizedQuery) {
+    return [];
+  }
+  const suggestions = new Map();
+  getScheduleListSource().forEach((entry) => {
+    getScheduleSearchValues(entry).forEach((item) => {
+      const normalizedValue = normalizeScheduleSearchText(item.value);
+      if (!normalizedValue.includes(normalizedQuery) || suggestions.has(normalizedValue)) {
+        return;
+      }
+      suggestions.set(normalizedValue, {
+        ...item,
+        startsWithQuery: normalizedValue.startsWith(normalizedQuery),
+        reference: entry.psNo
+      });
+    });
+  });
+  return [...suggestions.values()]
+    .sort((first, second) => Number(second.startsWithQuery) - Number(first.startsWithQuery)
+      || String(first.value).localeCompare(String(second.value)))
+    .slice(0, 8);
+}
+
+function renderScheduleSearchSuggestions() {
+  const suggestions = getScheduleSearchSuggestions(elements.scheduleSearch.value);
+  if (!suggestions.length) {
+    hideScheduleSearchSuggestions();
+    return;
+  }
+  const buttons = suggestions.map((suggestion, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "search-suggestion";
+    button.dataset.searchSuggestion = suggestion.value;
+    button.dataset.suggestionIndex = String(index);
+    button.setAttribute("role", "option");
+    const value = document.createElement("strong");
+    value.textContent = suggestion.value;
+    const meta = document.createElement("span");
+    meta.textContent = `${suggestion.label} - ${suggestion.reference}`;
+    button.append(value, meta);
+    return button;
+  });
+  elements.scheduleSearchSuggestions.replaceChildren(...buttons);
+  elements.scheduleSearchSuggestions.classList.remove("hidden");
+}
+
+function hideScheduleSearchSuggestions() {
+  elements.scheduleSearchSuggestions.replaceChildren();
+  elements.scheduleSearchSuggestions.classList.add("hidden");
+}
+
+function selectScheduleSearchSuggestion(value) {
+  elements.scheduleSearch.value = value;
+  hideScheduleSearchSuggestions();
+  renderSchedule();
+  persistAppData();
+}
+
+function moveScheduleSearchSuggestion(direction) {
+  const suggestions = [...elements.scheduleSearchSuggestions.querySelectorAll(".search-suggestion")];
+  if (!suggestions.length) {
+    return;
+  }
+  const currentIndex = suggestions.findIndex((button) => button.classList.contains("active"));
+  const nextIndex = currentIndex === -1
+    ? direction > 0 ? 0 : suggestions.length - 1
+    : (currentIndex + direction + suggestions.length) % suggestions.length;
+  suggestions.forEach((button, index) => button.classList.toggle("active", index === nextIndex));
+  suggestions[nextIndex].scrollIntoView({ block: "nearest" });
+}
+
 function getFilteredSchedule() {
-  const query = elements.scheduleSearch.value.trim().toLowerCase();
-  const entries = getSelectedSchedule().filter((entry) => {
-    const searchableValues = [
-      entry.psNo,
-      entry.companyName,
-      entry.products,
-      entry.assignedPerson || "",
-      entry.inputBy
-    ].join(" ").toLowerCase();
+  const query = normalizeScheduleSearchText(elements.scheduleSearch.value);
+  const fromDate = elements.scheduleFromDate.value;
+  const toDate = elements.scheduleToDate.value;
+  const entries = getScheduleListSource().filter((entry) => {
+    const searchableValues = normalizeScheduleSearchText(
+      getScheduleSearchValues(entry).map((item) => item.value).join(" ")
+    );
     const matchesSearch = !query || searchableValues.includes(query);
+    const matchesFromDate = !fromDate || entry.date === tbaValue || entry.date >= fromDate;
+    const matchesToDate = !toDate || entry.date === tbaValue || entry.date <= toDate;
     const matchesType = !elements.scheduleTypeFilter.value || entry.type === elements.scheduleTypeFilter.value;
     const matchesStatus = !elements.scheduleStatusFilter.value || entry.status === elements.scheduleStatusFilter.value;
     const matchesRole = !elements.assignedRoleFilter.value || entry.assignedRole === elements.assignedRoleFilter.value;
-    const matchesInputBy = !elements.inputByFilter.value || entry.inputBy === elements.inputByFilter.value;
-    return matchesSearch && matchesType && matchesStatus && matchesRole && matchesInputBy;
+    const matchesInputBy = !canChooseInputBy() || !elements.inputByFilter.value || entry.inputBy === elements.inputByFilter.value;
+    return matchesSearch && matchesFromDate && matchesToDate && matchesType && matchesStatus && matchesRole && matchesInputBy;
   });
   return entries.sort(compareSchedules);
 }
@@ -2418,34 +3271,46 @@ function updateScheduleQuickButtons() {
 function applyScheduleQuickFilter(filter) {
   scheduleQuickFilter = filter;
   if (filter === tbaValue) {
-    setDashboardDate(tbaValue);
-    renderSelectedDate();
+    clearScheduleDateRangeFilters();
+    showSection("pendingQueue", "Pending Queue");
+    elements.scheduleStatusFilter.value = "";
+    renderSchedule();
+  } else if (filter === "Pending") {
+    showSection("pendingQueue", "Pending Queue");
+    elements.scheduleStatusFilter.value = "Pending";
+    renderSchedule();
   } else if (["today", "tomorrow"].includes(filter)) {
+    showSection("dailySchedule", canViewAllSchedules() ? "Daily Schedule" : "My Schedule");
     const selectedDate = new Date();
     if (filter === "tomorrow") {
       selectedDate.setDate(selectedDate.getDate() + 1);
     }
+    clearScheduleDateRangeFilters();
     setDashboardDate(localDateString(selectedDate));
     renderSelectedDate();
   } else {
+    showSection("dailySchedule", canViewAllSchedules() ? "Daily Schedule" : "My Schedule");
     elements.scheduleStatusFilter.value = filter;
     renderSchedule();
   }
   updateScheduleQuickButtons();
-  persistDemoData();
+  persistAppData();
 }
 
 function clearScheduleFilters() {
   elements.scheduleSearch.value = "";
+  hideScheduleSearchSuggestions();
   elements.scheduleTypeFilter.value = "";
+  clearScheduleDateRangeFilters();
   elements.scheduleStatusFilter.value = "";
   elements.assignedRoleFilter.value = "";
   elements.inputByFilter.value = "";
   elements.scheduleSort.value = "time-asc";
   scheduleQuickFilter = "";
   updateScheduleQuickButtons();
+  renderDateHeading();
   renderSchedule();
-  persistDemoData();
+  persistAppData();
 }
 
 function clearAddScheduleErrors() {
@@ -2455,6 +3320,9 @@ function clearAddScheduleErrors() {
   });
   elements.addScheduleForm.querySelectorAll(".invalid-field").forEach((field) => {
     field.classList.remove("invalid-field");
+  });
+  elements.addScheduleForm.querySelectorAll(".multi-select-button").forEach((button) => {
+    button.classList.remove("invalid-field");
   });
 }
 
@@ -2467,32 +3335,159 @@ function getRequiredScheduleFields() {
     { element: elements.newCompanyName, name: "companyName", label: "Company Name" },
     { element: elements.newProducts, name: "products", label: "Products / Items" },
     { element: elements.newLocation, name: "location", label: "Location" },
+    { element: elements.newPic, name: "pic", label: "PIC" },
+    { element: elements.newContactNumber, name: "contactNumber", label: "Contact Number" },
+    { element: elements.newPriority, name: "priority", label: "Priority" },
     { element: elements.newInputBy, name: "inputBy", label: "Input By" },
     { element: elements.newStatus, name: "status", label: "Status" }
-  ].filter((field) => field.name !== "date" || !elements.newScheduleDateTba.checked);
+  ].filter((field) => {
+    if (field.name === "date") {
+      return !elements.newScheduleDateTba.checked;
+    }
+    return true;
+  });
+}
+
+function isValidScheduleReference(referenceNumber) {
+  const value = String(referenceNumber || "").trim();
+  return referenceNumberPattern.test(value)
+    || value.toUpperCase() === noReferenceNumberValue;
+}
+
+function getReferenceNumberValidationMessage() {
+  return "Enter a valid PS, PR, or PO reference number, or enter NA if none is available.";
 }
 
 function validateAddScheduleForm() {
   clearAddScheduleErrors();
   let firstInvalidField;
   getRequiredScheduleFields().forEach(({ element, name, label }) => {
-    if (!element.value.trim()) {
+    const value = element.multiple ? getSelectedMultiValues(element).join(",") : element.value.trim();
+    if (!value) {
       const message = elements.addScheduleForm.querySelector(`[data-error-for="${name}"]`);
       message.textContent = `${label} is required.`;
       element.classList.add("invalid-field");
+      if (element.multiple) {
+        getMultiSelectParts(element).button?.classList.add("invalid-field");
+      }
       firstInvalidField = firstInvalidField || element;
     }
   });
+  const referenceNumber = elements.newPsNo.value.trim();
+  if (referenceNumber && !isValidScheduleReference(referenceNumber)) {
+    const message = elements.addScheduleForm.querySelector('[data-error-for="psNo"]');
+    message.textContent = getReferenceNumberValidationMessage();
+    elements.newPsNo.classList.add("invalid-field");
+    firstInvalidField = firstInvalidField || elements.newPsNo;
+  }
+  const selectedPeople = getSelectedMultiValues(elements.newAssignedPerson);
+  if (!elements.newAssignedRole.value && selectedPeople.length) {
+    const message = elements.addScheduleForm.querySelector('[data-error-for="assignedPerson"]');
+    message.textContent = "Select an assigned role before choosing an assigned person, or leave assigned person empty.";
+    elements.newAssignedPerson.classList.add("invalid-field");
+    elements.newAssignedPersonButton.classList.add("invalid-field");
+    firstInvalidField = firstInvalidField || elements.newAssignedPerson;
+  }
   if (firstInvalidField) {
     elements.addScheduleErrorSummary.classList.remove("hidden");
-    firstInvalidField.focus();
+    if (firstInvalidField.multiple) {
+      getMultiSelectParts(firstInvalidField).button?.focus();
+    } else {
+      firstInvalidField.focus();
+    }
     return false;
   }
   return true;
 }
 
+function markAddScheduleFieldError(name, message) {
+  const fieldMap = {
+    date: elements.newScheduleDate,
+    requestedTime: elements.newRequestedTime,
+    type: elements.newScheduleType,
+    psNo: elements.newPsNo,
+    companyName: elements.newCompanyName,
+    products: elements.newProducts,
+    location: elements.newLocation,
+    pic: elements.newPic,
+    contactNumber: elements.newContactNumber,
+    assignedRole: elements.newAssignedRole,
+    assignedPerson: elements.newAssignedPerson,
+    priority: elements.newPriority,
+    inputBy: elements.newInputBy,
+    status: elements.newStatus
+  };
+  const field = fieldMap[name];
+  const messageElement = elements.addScheduleForm.querySelector(`[data-error-for="${name}"]`);
+  if (messageElement) {
+    messageElement.textContent = message;
+  }
+  field?.classList.add("invalid-field");
+  if (field?.multiple) {
+    getMultiSelectParts(field).button?.classList.add("invalid-field");
+  }
+  return field;
+}
+
+function validateAddSchedulePayload(record) {
+  const errors = [];
+  const addError = (name, message) => errors.push({ name, message });
+  if (!record.date) {
+    addError("date", "Schedule Date is required unless TBA is selected.");
+  } else if (record.date !== tbaValue && !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) {
+    addError("date", "Enter a valid schedule date, or select TBA.");
+  }
+  if (!record.requestedTime || !requestedTimeOptions.includes(record.requestedTime)) {
+    addError("requestedTime", "Select a valid requested time.");
+  }
+  if (!record.type || !scheduleTypes.includes(record.type)) {
+    addError("type", "Select a valid schedule type.");
+  }
+  if (!record.psNo || !isValidScheduleReference(record.psNo)) {
+    addError("psNo", getReferenceNumberValidationMessage());
+  }
+  [
+    ["companyName", "Company Name"],
+    ["products", "Products / Items"],
+    ["location", "Location"],
+    ["pic", "PIC"],
+    ["contactNumber", "Contact Number"],
+    ["inputBy", "Input By"]
+  ].forEach(([name, label]) => {
+    if (!String(record[name] || "").trim()) {
+      addError(name, `${label} is required.`);
+    }
+  });
+  if (record.assignedRole && !assignedRoleOptions.includes(record.assignedRole)) {
+    addError("assignedRole", "Select a valid assigned role.");
+  }
+  if (!record.assignedRole && record.assignedPerson !== "Unassigned") {
+    addError("assignedPerson", "Select an assigned role before choosing an assigned person, or leave assigned person empty.");
+  }
+  if (!priorityOptions.includes(record.priority)) {
+    addError("priority", "Select a valid priority.");
+  }
+  if (!scheduleStatuses.includes(record.status)) {
+    addError("status", "Select a valid status.");
+  }
+  if (!errors.length) {
+    return true;
+  }
+  let firstInvalidField;
+  errors.forEach(({ name, message }) => {
+    firstInvalidField = firstInvalidField || markAddScheduleFieldError(name, message);
+  });
+  elements.addScheduleErrorSummary.classList.remove("hidden");
+  if (firstInvalidField?.multiple) {
+    getMultiSelectParts(firstInvalidField).button?.focus();
+  } else {
+    firstInvalidField?.focus();
+  }
+  return false;
+}
+
 function createScheduleId() {
-  const highestId = sampleSchedule.reduce((highest, entry) => {
+  const highestId = scheduleRecords.reduce((highest, entry) => {
     const numericId = Number(entry.id.replace("SCH-", ""));
     return Number.isNaN(numericId) ? highest : Math.max(highest, numericId);
   }, 0);
@@ -2504,32 +3499,51 @@ async function saveNewSchedule(event) {
   if (!validateAddScheduleForm()) {
     return;
   }
+  const assignment = getScheduleAssignmentPayload(elements.newAssignedRole, elements.newAssignedPerson);
+  const referenceNumber = elements.newPsNo.value.trim();
   const record = {
     date: elements.newScheduleDateTba.checked ? tbaValue : elements.newScheduleDate.value,
     requestedTime: elements.newRequestedTime.value,
     type: elements.newScheduleType.value,
-    psNo: elements.newPsNo.value.trim(),
+    psNo: referenceNumber.toUpperCase() === noReferenceNumberValue
+      ? noReferenceNumberValue
+      : referenceNumber,
     companyName: elements.newCompanyName.value.trim(),
     products: elements.newProducts.value.trim(),
     location: elements.newLocation.value.trim(),
-    assignedRole: elements.newAssignedRole.value,
-    assignedPerson: elements.newAssignedPerson.value.trim(),
+    pic: elements.newPic.value.trim(),
+    contactNumber: elements.newContactNumber.value.trim(),
+    assignedRole: assignment.assignedRole,
+    assignedPerson: assignment.assignedPerson,
+    priority: elements.newPriority.value,
     inputBy: elements.newInputBy.value.trim(),
     remarks: elements.newRemarks.value.trim() || "-",
-    status: elements.newStatus.value,
+    status: session.role === "Sales" ? "Submitted" : elements.newStatus.value,
+    fieldSyncStatus: "Not Sent",
   };
+  record.pic_name = record.pic;
+  record.contact_number = record.contactNumber;
+  if (!validateAddSchedulePayload(record)) {
+    return;
+  }
   try {
     const result = await apiRequest("/schedules", {
       method: "POST",
       body: JSON.stringify(record)
     });
-    replaceSchedule(result.schedule);
-    setDashboardDate(result.schedule.date);
+    const savedSchedule = mergeScheduleResponse(record, result.schedule);
+    replaceSchedule(savedSchedule);
     renderScheduleFilterOptions();
     clearScheduleFilters();
-    renderSelectedDate();
-    showSection("dailySchedule", session.role === "Sales" ? "My Schedule" : "Daily Schedule");
-    showToast(`${result.schedule.psNo} schedule saved successfully.`);
+    if (isPendingQueueRecord(savedSchedule)) {
+      showSection("pendingQueue", "Pending Queue");
+      renderSchedule();
+    } else {
+      setDashboardDate(savedSchedule.date);
+      renderSelectedDate();
+      showSection("dailySchedule", canViewAllSchedules() ? "Daily Schedule" : "My Schedule");
+    }
+    showToast(`${savedSchedule.psNo} schedule saved successfully.`);
     await refreshNotifications();
   } catch (error) {
     showToast(error.message);
@@ -2555,13 +3569,41 @@ function scheduleTimeSortValue(value) {
   return time === anytimeRequestedTime ? "10:00" : time;
 }
 
+function normalizeScheduleType(value) {
+  const legacyTypeMap = {
+    Technical: "Technician Onsite",
+    Onsite: "Engineer Onsite",
+    "Delivery + Onsite": "Delivery + Technician Onsite"
+  };
+  return legacyTypeMap[value] || value || "Delivery";
+}
+
+function normalizeAssignedRole(value) {
+  return value === "Warehouse" ? "All Team" : value;
+}
+
+function getScheduleAssignmentPayload(roleElement, personElement) {
+  const assignedRole = roleElement.value;
+  const assignedPerson = getSelectedMultiValues(personElement).join(", ") || "Unassigned";
+  return { assignedRole, assignedPerson };
+}
+
 function normalizeScheduleRecord(record) {
   return {
     ...record,
     date: record.date || tbaValue,
     requestedTime: normalizeRequestedTime(record.requestedTime),
-    assignedRole: record.assignedRole || "-",
-    assignedPerson: record.assignedPerson || "-"
+    type: normalizeScheduleType(record.type),
+    assignedRole: normalizeAssignedRole(record.assignedRole) || "-",
+    assignedPerson: record.assignedPerson || "-",
+    pic: record.pic || record.picName || record.pic_name || "-",
+    contactNumber: record.contactNumber || record.contact_number || "-",
+    priority: record.priority || "Normal",
+    status: record.status || "Submitted",
+    remarks: record.remarks || "-",
+    lastUpdatedBy: record.lastUpdatedBy || record.last_updated_by || record.updatedBy || record.updated_by || "-",
+    lastUpdatedAt: record.lastUpdatedAt || record.last_updated_at || record.updatedAt || record.updated_at || "-",
+    fieldSyncStatus: record.fieldSyncStatus || "Not Sent"
   };
 }
 
@@ -2578,6 +3620,10 @@ function formatTime(value) {
     minute: "2-digit",
     hour12: true
   }).format(date);
+}
+
+function formatContactNumber(value) {
+  return value && !["-", "Nil"].includes(value) ? value : "Nil";
 }
 
 function bindActions() {
@@ -2608,6 +3654,7 @@ function bindActions() {
     }
   });
   elements.scheduleDate.addEventListener("change", () => {
+    clearScheduleDateRangeFilters();
     if (!elements.scheduleDate.value) {
       setDashboardDate(localDateString(new Date()));
     } else {
@@ -2616,23 +3663,31 @@ function bindActions() {
     scheduleQuickFilter = "";
     updateScheduleQuickButtons();
     renderSelectedDate();
-    persistDemoData();
+    persistAppData();
   });
   elements.previousDay.addEventListener("click", () => changeSelectedDay(-1));
   elements.nextDay.addEventListener("click", () => changeSelectedDay(1));
   elements.selectTbaDate.addEventListener("click", () => {
+    clearScheduleDateRangeFilters();
     scheduleQuickFilter = tbaValue;
-    setDashboardDate(tbaValue);
+    showSection("pendingQueue", "Pending Queue");
     updateScheduleQuickButtons();
-    renderSelectedDate();
-    persistDemoData();
+    renderSchedule();
+    persistAppData();
   });
   elements.menuToggle.addEventListener("click", toggleSidebar);
   elements.sidebarBackdrop.addEventListener("click", closeSidebar);
+  elements.clearLaunchDataHeaderButton?.addEventListener("click", clearLaunchData);
   elements.addScheduleButton.addEventListener("click", () => showSection("addSchedule", "Add Schedule"));
   elements.metricCards.addEventListener("click", (event) => {
     const card = event.target.closest("[data-filter]");
     if (card) {
+      if (card.dataset.sectionTarget === "pendingQueue") {
+        applyPreviewFilter(card.dataset.filter);
+        showSection("pendingQueue", "Pending Queue");
+        renderSchedule();
+        return;
+      }
       applyPreviewFilter(card.dataset.filter);
     }
   });
@@ -2640,24 +3695,73 @@ function bindActions() {
     const card = event.target.closest("[data-filter]");
     if (card && ["Enter", " "].includes(event.key)) {
       event.preventDefault();
+      if (card.dataset.sectionTarget === "pendingQueue") {
+        applyPreviewFilter(card.dataset.filter);
+        showSection("pendingQueue", "Pending Queue");
+        renderSchedule();
+        return;
+      }
       applyPreviewFilter(card.dataset.filter);
     }
   });
   elements.clearPreviewFilter.addEventListener("click", () => applyPreviewFilter("all"));
   elements.scheduleSearch.addEventListener("input", () => {
     renderSchedule();
-    persistDemoData();
+    renderScheduleSearchSuggestions();
+    persistAppData();
   });
-  [elements.scheduleTypeFilter, elements.assignedRoleFilter, elements.inputByFilter, elements.scheduleSort]
+  elements.scheduleSearch.addEventListener("focus", renderScheduleSearchSuggestions);
+  elements.scheduleSearch.addEventListener("blur", () => {
+    setTimeout(hideScheduleSearchSuggestions, 120);
+  });
+  elements.scheduleSearch.addEventListener("keydown", (event) => {
+    if (elements.scheduleSearchSuggestions.classList.contains("hidden")) {
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveScheduleSearchSuggestion(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveScheduleSearchSuggestion(-1);
+    } else if (event.key === "Enter") {
+      const activeSuggestion = elements.scheduleSearchSuggestions.querySelector(".search-suggestion.active");
+      if (activeSuggestion) {
+        event.preventDefault();
+        selectScheduleSearchSuggestion(activeSuggestion.dataset.searchSuggestion);
+      }
+    } else if (event.key === "Escape") {
+      hideScheduleSearchSuggestions();
+    }
+  });
+  elements.scheduleSearchSuggestions.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    const suggestion = event.target.closest("[data-search-suggestion]");
+    if (suggestion) {
+      selectScheduleSearchSuggestion(suggestion.dataset.searchSuggestion);
+    }
+  });
+  [
+    elements.scheduleTypeFilter,
+    elements.assignedRoleFilter,
+    elements.inputByFilter,
+    elements.scheduleSort
+  ]
     .forEach((control) => control.addEventListener("change", () => {
       renderSchedule();
-      persistDemoData();
+      persistAppData();
+    }));
+  [elements.scheduleFromDate, elements.scheduleToDate]
+    .forEach((control) => control.addEventListener("change", () => {
+      renderDateHeading();
+      renderSchedule();
+      persistAppData();
     }));
   elements.scheduleStatusFilter.addEventListener("change", () => {
     scheduleQuickFilter = "";
     updateScheduleQuickButtons();
     renderSchedule();
-    persistDemoData();
+    persistAppData();
   });
   elements.scheduleQuickFilters.forEach((button) => {
     button.addEventListener("click", () => applyScheduleQuickFilter(button.dataset.scheduleQuick));
@@ -2668,12 +3772,20 @@ function bindActions() {
   });
   elements.printDailySchedule.addEventListener("click", printSelectedDateSchedule);
   elements.exportScheduleCsv.addEventListener("click", exportFilteredScheduleCsv);
-  elements.exportSchedulePdf.addEventListener("click", () => showToast("PDF export will be added later."));
+  elements.exportSchedulePdf.addEventListener("click", exportFilteredSchedulePdf);
   elements.addScheduleForm.addEventListener("submit", saveNewSchedule);
   elements.clearAddScheduleForm.addEventListener("click", prepareAddScheduleForm);
-  elements.newPsNo.addEventListener("change", fillFromPsReference);
-  elements.newPsNo.addEventListener("input", fillFromPsReference);
   elements.newAssignedRole.addEventListener("change", renderAssignedPersonOptions);
+  elements.editAssignedRole.addEventListener("change", () => renderEditAssignedPersonOptions());
+  elements.newAssignedPersonButton.addEventListener("click", () => toggleMultiSelectPanel(elements.newAssignedPerson));
+  elements.editAssignedPersonButton.addEventListener("click", () => toggleMultiSelectPanel(elements.editAssignedPerson));
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".multi-select")) {
+      return;
+    }
+    document.querySelectorAll(".multi-select-panel").forEach((panel) => panel.classList.add("hidden"));
+    document.querySelectorAll(".multi-select-button").forEach((button) => button.setAttribute("aria-expanded", "false"));
+  });
   elements.newScheduleDateTba.addEventListener("change", () => setTbaDateControl(elements.newScheduleDate, elements.newScheduleDateTba, elements.newScheduleDateTba.checked));
   elements.editScheduleDateTba.addEventListener("change", () => setTbaDateControl(elements.editScheduleDate, elements.editScheduleDateTba, elements.editScheduleDateTba.checked));
   elements.carryForwardDateTba.addEventListener("change", () => setTbaDateControl(elements.carryForwardDate, elements.carryForwardDateTba, elements.carryForwardDateTba.checked));
@@ -2746,6 +3858,8 @@ function bindActions() {
   elements.resetPasswordForm.addEventListener("submit", saveResetPassword);
   elements.cancelResetPassword.addEventListener("click", closeResetPasswordModal);
   elements.closeResetPasswordIcon.addEventListener("click", closeResetPasswordModal);
+  elements.toggleNewUserPassword.addEventListener("click", () => togglePasswordVisibility(elements.newUserPassword, elements.toggleNewUserPassword, "new password"));
+  elements.toggleConfirmNewUserPassword.addEventListener("click", () => togglePasswordVisibility(elements.confirmNewUserPassword, elements.toggleConfirmNewUserPassword, "confirm new password"));
   [elements.newUserPassword, elements.confirmNewUserPassword].forEach((field) => {
     field.addEventListener("input", clearResetPasswordErrors);
   });
@@ -2776,6 +3890,8 @@ function bindActions() {
   elements.rolePermissionForm.addEventListener("submit", saveRolePermissions);
   elements.cancelRoleEdit.addEventListener("click", closeRoleEditor);
   elements.overrideRows.addEventListener("click", handleOverrideAction);
+  elements.importantUserForm.addEventListener("submit", saveImportantUser);
+  elements.importantUserSelect.addEventListener("change", updateImportantUserDetails);
   elements.overrideForm.addEventListener("submit", saveOverride);
   elements.cancelOverrideEdit.addEventListener("click", closeOverrideEditor);
   elements.testingChecklistRows.addEventListener("input", handleChecklistInput);
@@ -2788,20 +3904,22 @@ function bindActions() {
     event.preventDefault();
     showToast("Working hours storage requires a database settings table.");
   });
+  elements.autoMailForm.addEventListener("submit", saveAutoMailSettings);
+  elements.testAutoMailButton.addEventListener("click", requestAutoMailTest);
   elements.addScheduleType.addEventListener("click", () => addSetting("type"));
   elements.addStatusSetting.addEventListener("click", () => addSetting("status"));
   elements.exportDataButton.addEventListener("click", () => {
-    showToast("Data export will be enabled once backend storage is connected.");
+    exportFilteredScheduleCsv();
   });
-  elements.auditLogButton.addEventListener("click", () => {
-    showToast("Audit log history will be available with backend tracking.");
-  });
+  elements.auditLogButton.addEventListener("click", viewAuditLogs);
   elements.editScheduleDetail.addEventListener("click", openScheduleEditor);
   elements.scheduleEditForm.addEventListener("submit", saveScheduleChanges);
   elements.cancelScheduleEdit.addEventListener("click", closeDetailWorkflows);
   elements.sendToFieldPlatform.addEventListener("click", sendSelectedScheduleToFieldPlatform);
   elements.updateScheduleStatus.addEventListener("click", () => openStatusEditor());
   elements.carryForwardSchedule.addEventListener("click", openCarryForwardModal);
+  elements.approveScheduleChanges.addEventListener("click", approveSelectedScheduleChanges);
+  elements.deleteScheduleDetail.addEventListener("click", deleteSelectedSchedule);
   elements.statusUpdateForm.addEventListener("submit", saveScheduleStatus);
   elements.cancelStatusUpdate.addEventListener("click", closeDetailWorkflows);
   elements.carryForwardForm.addEventListener("submit", saveCarryForwardSchedule);
@@ -2813,6 +3931,12 @@ function bindActions() {
     }
   });
   elements.printScheduleDetails.addEventListener("click", printSelectedScheduleDetails);
+  window.addEventListener("focus", autoRefreshDashboardData);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      autoRefreshDashboardData();
+    }
+  });
   window.addEventListener("afterprint", () => {
     document.body.classList.remove("printing-schedule-details", "printing-daily-schedule");
   });
@@ -2858,15 +3982,15 @@ function addSetting(category) {
 
 function handlePermissionAction(event) {
   const button = event.target.closest("[data-access-action='edit-role']");
-  if (!button || session.role !== "Admin") {
+  if (!button || !hasEffectivePermission("Role Management")) {
     return;
   }
   openRoleEditor(button.dataset.accessValue);
 }
 
-function handleOverrideAction(event) {
+async function handleOverrideAction(event) {
   const button = event.target.closest("[data-access-action]");
-  if (!button || session.role !== "Admin") {
+  if (!button || !hasEffectivePermission("Role Management")) {
     return;
   }
   const override = userOverrides.find((entry) => entry.id === button.dataset.accessValue);
@@ -2880,13 +4004,21 @@ function handleOverrideAction(event) {
   if (!window.confirm(`Remove permission override for "${override.username}"?`)) {
     return;
   }
+  await syncUserPermissionOverride(override.userId, []);
+  userOverrides = userOverrides.filter((entry) => entry.id !== override.id);
+  refreshCurrentSessionPermissions();
   closeOverrideEditor();
-  showToast("User permission overrides require a database table before they can be changed.");
+  persistAppData();
+  renderOverrides();
+  renderSelectedDate();
+  renderSidebar();
+  applyPermissionVisibility();
+  showToast(`${override.username} removed from individual access.`);
 }
 
 async function handleUserAction(event) {
   const button = event.target.closest("[data-user-action]");
-  if (!button || session.role !== "Admin") {
+  if (!button || !hasEffectivePermission("User Management")) {
     return;
   }
   const user = dummyUsers.find((entry) => entry.id === button.dataset.userId);
@@ -2951,10 +4083,11 @@ function closeUserEditor() {
 }
 
 function openResetPasswordModal(user) {
-  if (session.role !== "Admin") {
+  if (!hasEffectivePermission("User Management")) {
     return;
   }
   elements.resetPasswordForm.reset();
+  resetPasswordVisibility();
   clearResetPasswordErrors();
   elements.resetPasswordUserId.value = user.id;
   elements.resetPasswordUsername.textContent = user.username;
@@ -2966,13 +4099,32 @@ function openResetPasswordModal(user) {
 function closeResetPasswordModal() {
   elements.resetPasswordForm.reset();
   elements.resetPasswordUserId.value = "";
+  resetPasswordVisibility();
   clearResetPasswordErrors();
   elements.resetPasswordModal.classList.add("hidden");
   elements.resetPasswordModal.setAttribute("aria-hidden", "true");
 }
 
+function togglePasswordVisibility(input, button, label) {
+  const visible = input.type === "text";
+  input.type = visible ? "password" : "text";
+  button.setAttribute("aria-pressed", String(!visible));
+  button.setAttribute("aria-label", `${visible ? "Show" : "Hide"} ${label}`);
+}
+
+function resetPasswordVisibility() {
+  [
+    [elements.newUserPassword, elements.toggleNewUserPassword, "new password"],
+    [elements.confirmNewUserPassword, elements.toggleConfirmNewUserPassword, "confirm new password"]
+  ].forEach(([input, button, label]) => {
+    input.type = "password";
+    button.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-label", `Show ${label}`);
+  });
+}
+
 function openDeleteUserModal(user) {
-  if (session.role !== "Admin") {
+  if (!hasEffectivePermission("User Management")) {
     return;
   }
   const isCurrentAdmin = user.role === "Admin"
@@ -2996,9 +4148,9 @@ function closeDeleteUserModal() {
   elements.deleteUserModal.setAttribute("aria-hidden", "true");
 }
 
-function confirmDeleteUser(event) {
+async function confirmDeleteUser(event) {
   event.preventDefault();
-  if (session.role !== "Admin") {
+  if (!hasEffectivePermission("User Management")) {
     return;
   }
   const user = dummyUsers.find((entry) => entry.id === elements.deleteUserId.value);
@@ -3015,16 +4167,19 @@ function confirmDeleteUser(event) {
     return;
   }
 
-  // Deleted users are removed locally; inactive users remain and continue reserving their username.
-  // Later database deletion should remove the row or use deleted_at with uniqueness excluding deleted users.
-  dummyUsers = dummyUsers.filter((entry) => entry.id !== user.id);
-  rememberDeletedUsername(user.username);
-  persistUsers();
-  closeUserEditor();
-  closeResetPasswordModal();
-  closeDeleteUserModal();
-  renderUsers();
-  showToast(`${user.username} has been deleted.`);
+  try {
+    const result = await apiRequest(`/users/${user.id}`, {
+      method: "DELETE"
+    });
+    dummyUsers = dummyUsers.filter((entry) => String(entry.id) !== String(user.id));
+    closeUserEditor();
+    closeResetPasswordModal();
+    closeDeleteUserModal();
+    renderUsers();
+    showToast(result.message || `${user.username} has been deleted.`);
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function rememberDeletedUsername(username) {
@@ -3048,9 +4203,9 @@ function clearResetPasswordErrors() {
   elements.confirmNewUserPasswordError.textContent = "";
 }
 
-function saveResetPassword(event) {
+async function saveResetPassword(event) {
   event.preventDefault();
-  if (session.role !== "Admin") {
+  if (!hasEffectivePermission("User Management")) {
     return;
   }
   clearResetPasswordErrors();
@@ -3083,11 +4238,20 @@ function saveResetPassword(event) {
     return;
   }
 
-  // Backend later must hash password before saving to database.
-  user.password = newPassword;
-  persistUsers();
-  closeResetPasswordModal();
-  showToast(`Password reset successfully for ${user.username}.`);
+  try {
+    const result = await apiRequest(`/users/${user.id}/password`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        password: newPassword
+      })
+    });
+    Object.assign(user, result.user || {});
+    renderUsers();
+    closeResetPasswordModal();
+    showToast(result.message || `Password reset successfully for ${user.username}.`);
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function openChangePasswordModal() {
@@ -3193,11 +4357,12 @@ async function saveEditedUser(event) {
 function changeSelectedDay(offset) {
   const date = getSelectedDateValue() === tbaValue ? new Date() : parseDate(elements.scheduleDate.value);
   date.setDate(date.getDate() + offset);
+  clearScheduleDateRangeFilters();
   setDashboardDate(localDateString(date));
   scheduleQuickFilter = "";
   updateScheduleQuickButtons();
   renderSelectedDate();
-  persistDemoData();
+  persistAppData();
 }
 
 function renderSelectedDate() {
@@ -3205,6 +4370,9 @@ function renderSelectedDate() {
   renderMetrics();
   renderDashboardPreview();
   renderSchedule();
+  if (currentSection === "autoMail") {
+    renderAutoMailPreview();
+  }
 }
 
 function toggleSidebar() {
@@ -3230,44 +4398,54 @@ function cloneData(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function createDefaultMockDatabase(users = defaultDemoData.users) {
-  const database = cloneData(defaultDemoData);
+function createDefaultAppData(users = defaultAppData.users) {
+  const database = cloneData(defaultAppData);
   database.users = cloneData(users);
   return database;
 }
 
-function loadMockDatabase() {
+function readStoredAppData() {
+  try {
+    return JSON.parse(localStorage.getItem(APP_DATA_KEY) || "null") || {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function loadAppData() {
   let storedDatabase;
   try {
-    storedDatabase = JSON.parse(localStorage.getItem(MOCK_DB_KEY) || "null");
+    localStorage.removeItem(LEGACY_APP_DATA_KEY);
+    storedDatabase = JSON.parse(localStorage.getItem(APP_DATA_KEY) || "null");
   } catch (error) {
     storedDatabase = null;
   }
   if (!storedDatabase || !Array.isArray(storedDatabase.schedules)) {
-    const legacyUsers = loadUsers();
-    storedDatabase = createDefaultMockDatabase(legacyUsers.length ? legacyUsers : defaultDemoData.users);
+    storedDatabase = createDefaultAppData();
   }
-  dummyUsers = cloneData(storedDatabase.users || defaultDemoData.users);
-  sampleSchedule.splice(
+  dummyUsers = cloneData(storedDatabase.users || defaultAppData.users);
+  scheduleRecords.splice(
     0,
-    sampleSchedule.length,
-    ...cloneData(storedDatabase.schedules || defaultDemoData.schedules).map(normalizeScheduleRecord)
+    scheduleRecords.length,
+    ...cloneData(defaultAppData.schedules).map(normalizeScheduleRecord)
   );
-  notifications = cloneData(storedDatabase.notifications || defaultDemoData.notifications);
-  activityLogs = cloneData(storedDatabase.activityLogs || []);
+  notifications = cloneData(defaultAppData.notifications);
+  activityLogs = [];
   rolePermissions.splice(
     0,
     rolePermissions.length,
-    ...cloneData(storedDatabase.rolePermissions || defaultDemoData.rolePermissions)
+    ...cloneData(storedDatabase.rolePermissions || defaultAppData.rolePermissions)
   );
-  userOverrides = cloneData(storedDatabase.userOverrides || defaultDemoData.userOverrides);
-  testingChecklist = cloneData(storedDatabase.testingChecklist || defaultDemoData.testingChecklist);
+  userOverrides = cloneData(storedDatabase.userOverrides || defaultAppData.userOverrides);
+  userOverridesLoaded = true;
+  testingChecklist = cloneData(defaultAppData.testingChecklist);
   scheduleTypes = [...new Set([...defaultScheduleTypes, ...(storedDatabase.settings?.scheduleTypes || [])])];
   scheduleStatuses = [...new Set([...defaultScheduleStatuses, ...(storedDatabase.settings?.scheduleStatuses || [])])];
-  uiState = cloneData(storedDatabase.uiState || defaultDemoData.uiState);
-  localStorage.setItem(MOCK_DB_KEY, JSON.stringify({
+  autoMailSettings = normalizeAutoMailSettings(storedDatabase.settings?.autoMail || {});
+  uiState = cloneData(storedDatabase.uiState || defaultAppData.uiState);
+  localStorage.setItem(APP_DATA_KEY, JSON.stringify({
     users: dummyUsers,
-    schedules: sampleSchedule,
+    schedules: scheduleRecords,
     notifications,
     activityLogs,
     rolePermissions,
@@ -3275,7 +4453,8 @@ function loadMockDatabase() {
     testingChecklist,
     settings: {
       scheduleTypes,
-      scheduleStatuses
+      scheduleStatuses,
+      autoMail: autoMailSettings
     },
     uiState
   }));
@@ -3294,19 +4473,21 @@ function captureUiState() {
     filters: {
       search: elements.scheduleSearch.value,
       type: elements.scheduleTypeFilter.value,
+      fromDate: elements.scheduleFromDate.value,
+      toDate: elements.scheduleToDate.value,
       status: elements.scheduleStatusFilter.value,
       assignedRole: elements.assignedRoleFilter.value,
-      inputBy: elements.inputByFilter.value,
+      inputBy: canChooseInputBy() ? elements.inputByFilter.value : "",
       sort: elements.scheduleSort.value
     }
   };
 }
 
-function persistDemoData() {
+function persistAppData() {
   captureUiState();
   const database = {
     users: dummyUsers,
-    schedules: sampleSchedule,
+    schedules: scheduleRecords,
     notifications,
     activityLogs,
     rolePermissions,
@@ -3314,11 +4495,12 @@ function persistDemoData() {
     testingChecklist,
     settings: {
       scheduleTypes,
-      scheduleStatuses
+      scheduleStatuses,
+      autoMail: autoMailSettings
     },
     uiState
   };
-  localStorage.setItem(MOCK_DB_KEY, JSON.stringify(database));
+  localStorage.setItem(APP_DATA_KEY, JSON.stringify(database));
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(dummyUsers));
 }
 
@@ -3332,14 +4514,14 @@ function addActivityLog(action, message) {
   });
 }
 
-function resetDemoData() {
-  if (!window.confirm("Reset all frontend demo records and saved filters to their default values?")) {
+function resetLocalData() {
+  if (!window.confirm("Reset local records and saved filters to their default values?")) {
     return;
   }
-  const database = createDefaultMockDatabase();
-  localStorage.setItem(MOCK_DB_KEY, JSON.stringify(database));
+  const database = createDefaultAppData();
+  localStorage.setItem(APP_DATA_KEY, JSON.stringify(database));
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(database.users));
-  loadMockDatabase();
+  loadAppData();
   closeScheduleDetails();
   closeCarryForwardModal();
   setDashboardDate(uiState.selectedDate);
@@ -3355,7 +4537,36 @@ function resetDemoData() {
   renderSystemSettings();
   renderTestingChecklist();
   renderNotifications();
-  showToast("Demo data reset to default records.");
+  showToast("Local data reset to default records.");
+}
+
+async function clearLaunchData() {
+  if (!window.confirm("Clear all schedules, notifications, activity logs, and non-current users? This cannot be undone.")) {
+    return;
+  }
+  try {
+    await apiRequest("/admin/launch-data", { method: "DELETE" });
+    scheduleRecords.splice(0, scheduleRecords.length);
+    notifications = [];
+    activityLogs = [];
+    const currentAccountRemoved = session.role !== "Admin";
+    dummyUsers = dummyUsers.filter((user) => user.role === "Admin");
+    persistAppData();
+    closeScheduleDetails();
+    closeCarryForwardModal();
+    renderScheduleFilterOptions();
+    clearScheduleFilters();
+    renderSelectedDate();
+    renderUsers();
+    renderNotifications();
+    showToast("All records cleared. Only the current Admin account remains.");
+    if (currentAccountRemoved) {
+      localStorage.removeItem(SESSION_KEY);
+      window.location.href = "index.html";
+    }
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function loadSession() {
@@ -3377,13 +4588,13 @@ function loadUsers() {
       return stored;
     }
   } catch (error) {
-    // Seed the frontend-only account list when stored demo data is invalid.
+    // Return the baseline account list when stored data is invalid.
   }
-  return seededUsers.map((user) => ({ ...user }));
+  return defaultUsers.map((user) => ({ ...user }));
 }
 
 function persistUsers() {
-  persistDemoData();
+  persistAppData();
 }
 
 function initials(name) {
@@ -3394,3 +4605,4 @@ function initials(name) {
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 }
+

@@ -17,19 +17,13 @@ CREATE TABLE schedules (
   schedule_date TEXT NOT NULL,
   requested_time TEXT NOT NULL,
   schedule_type VARCHAR(60) NOT NULL
-    CHECK (schedule_type IN (
-      'Delivery',
-      'Customer Self-Collection',
-      'Collection at Vendor Place',
-      'Technical',
-      'Onsite',
-      'Delivery + Onsite',
-      'Site Survey'
-    )),
+    CHECK (length(btrim(schedule_type)) > 0),
   ps_no VARCHAR(60) NOT NULL,
   company_name VARCHAR(255) NOT NULL,
   products_items TEXT NOT NULL,
   location TEXT NOT NULL,
+  pic VARCHAR(150),
+  contact_number VARCHAR(80),
   assigned_role VARCHAR(40)
     CHECK (assigned_role IN ('Driver', 'Technician', 'Engineer', 'Warehouse')),
   assigned_person VARCHAR(150),
@@ -84,6 +78,35 @@ CREATE TABLE role_permissions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_role_permission UNIQUE (role, permission_name)
+);
+
+CREATE TABLE user_permission_overrides (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  permission_name VARCHAR(100) NOT NULL,
+  is_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uq_user_permission_override UNIQUE (user_id, permission_name)
+);
+
+CREATE TABLE auto_mail_settings (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  boss_email TEXT NOT NULL DEFAULT 'itsupportdatacom@gmail.com',
+  cc_email TEXT NOT NULL DEFAULT 'funz.foong@dcom.com.sg',
+  email_subject TEXT NOT NULL DEFAULT 'Datacom Daily Schedule Report',
+  send_time VARCHAR(5) NOT NULL DEFAULT '17:30',
+  timezone TEXT NOT NULL DEFAULT 'Asia/Singapore',
+  weekday_only BOOLEAN NOT NULL DEFAULT FALSE,
+  saturday_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  saturday_send_time VARCHAR(5) NOT NULL DEFAULT '12:30',
+  report_date_offset_days INTEGER NOT NULL DEFAULT 1,
+  last_sent_date TEXT,
+  saturday_last_sent_date TEXT,
+  updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_users_status_role

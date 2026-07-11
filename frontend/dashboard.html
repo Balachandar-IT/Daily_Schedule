@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="assets/logo.png?v=20260710-logo-favicon">
+  <link rel="apple-touch-icon" href="assets/logo.png?v=20260710-logo-favicon">
   <title>Dashboard | Datacom Daily Schedule System</title>
-  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="dashboard.css?v=20260710-avatar-logo-blue">
 </head>
 <body>
   <header class="topbar">
@@ -75,8 +77,8 @@
       <section class="page-heading" id="schedulePageHeading">
         <div>
           <p class="eyebrow">Dashboard</p>
-          <h1 id="dashboardTitle">Daily Operations Overview</h1>
-          <p class="subtitle" id="dashboardSubtitle">Monitor scheduled work and manage activity at a glance.</p>
+          <h1 id="dashboardTitle">Dashboard</h1>
+          <p class="subtitle" id="dashboardSubtitle">Monitor scheduled work and manage activity.</p>
         </div>
         <div class="date-selector">
           <span class="selector-label">Schedule Date</span>
@@ -125,9 +127,9 @@
             </div>
             <span class="metric-icon" aria-hidden="true">&#128666;</span>
           </article>
-          <article class="metric-card technical" data-filter="Technical / Onsite Jobs" tabindex="0" role="button" aria-pressed="false">
+          <article class="metric-card technical" data-filter="Onsite / Remote Jobs" tabindex="0" role="button" aria-pressed="false">
             <div>
-              <p>Technical / Onsite Jobs</p>
+              <p>Onsite / Remote Jobs</p>
               <strong id="technicalCount">0</strong>
               <small>Assigned for date</small>
             </div>
@@ -141,11 +143,11 @@
             </div>
             <span class="metric-icon" aria-hidden="true">&#9202;</span>
           </article>
-          <article class="metric-card pending" data-filter="Pending" tabindex="0" role="button" aria-pressed="false" title="Waiting for arrangement, customer confirmation, vendor update, or TBA schedule details.">
+          <article class="metric-card pending" data-filter="pendingQueue" data-section-target="pendingQueue" tabindex="0" role="button" aria-pressed="false" title="Pending status, TBA date, or TBA requested time records.">
             <div>
-              <p>Pending</p>
-              <strong id="pendingCount">0</strong>
-              <small>Awaiting arrangement</small>
+              <p>Pending / TBA Requests</p>
+              <strong id="pendingQueueCount">0</strong>
+              <small>Unscheduled requests</small>
             </div>
             <span class="metric-icon" aria-hidden="true">&#9202;</span>
           </article>
@@ -240,10 +242,10 @@
             <div>
               <p class="eyebrow">Schedule Entry</p>
               <h2>Add Schedule</h2>
-              <p class="panel-description">Create a new operational job for the selected schedule date.</p>
+              <p class="panel-description">Create a new operational job.</p>
             </div>
           </div>
-          <form class="add-schedule-form" id="addScheduleForm" novalidate>
+          <form class="add-schedule-form" id="addScheduleForm" autocomplete="off" novalidate>
             <p class="form-error-summary hidden" id="addScheduleErrorSummary" role="alert">Please complete the required fields below.</p>
             <label>
               Schedule Date <span class="required-mark">*</span>
@@ -270,32 +272,44 @@
                 <button class="type-shortcut" type="button" data-type-shortcut="Delivery">Delivery</button>
                 <button class="type-shortcut" type="button" data-type-shortcut="Customer Self-Collection">Customer Self-Collection</button>
                 <button class="type-shortcut" type="button" data-type-shortcut="Collection at Vendor Place">Collection at Vendor Place</button>
-                <button class="type-shortcut" type="button" data-type-shortcut="Technical">Technical</button>
-                <button class="type-shortcut" type="button" data-type-shortcut="Onsite">Onsite</button>
-                <button class="type-shortcut" type="button" data-type-shortcut="Delivery + Onsite">Delivery + Onsite</button>
+                <button class="type-shortcut" type="button" data-type-shortcut="Engineer Onsite">Engineer Onsite</button>
+                <button class="type-shortcut" type="button" data-type-shortcut="Technician Onsite">Technician Onsite</button>
+                <button class="type-shortcut" type="button" data-type-shortcut="Engineer Remote">Engineer Remote</button>
+                <button class="type-shortcut" type="button" data-type-shortcut="Delivery + Technician Onsite">Delivery + Technician Onsite</button>
+                <button class="type-shortcut" type="button" data-type-shortcut="Delivery + Engineer Onsite">Delivery + Engineer Onsite</button>
                 <button class="type-shortcut" type="button" data-type-shortcut="Site Survey">Site Survey</button>
               </div>
             </div>
             <label>
               Reference Number (PS/PR/PO) <span class="required-mark">*</span>
-              <input id="newPsNo" name="psNo" type="text" list="psNumberOptions" placeholder="Search or enter reference number" autocomplete="off" required>
+              <input id="newPsNo" name="psNo" type="text" placeholder="Enter reference number" autocomplete="new-password" required>
               <datalist id="psNumberOptions"></datalist>
-              <small class="field-help">Select a mock reference record to auto fill company, products and location.</small>
+              <small class="field-help">Enter the PS, PR, or PO reference number. If none is available, enter NA.</small>
               <small class="field-error" data-error-for="psNo"></small>
             </label>
             <label>
               Company Name <span class="required-mark">*</span>
-              <input id="newCompanyName" name="companyName" type="text" required>
+              <input id="newCompanyName" name="companyName" type="text" autocomplete="new-password" required>
               <small class="field-error" data-error-for="companyName"></small>
             </label>
             <label>
+              PIC <span class="required-mark">*</span>
+              <input id="newPic" name="pic" type="text" autocomplete="new-password" required>
+              <small class="field-error" data-error-for="pic"></small>
+            </label>
+            <label>
+              Contact Number <span class="required-mark">*</span>
+              <input id="newContactNumber" name="contactNumber" type="tel" autocomplete="new-password" required>
+              <small class="field-error" data-error-for="contactNumber"></small>
+            </label>
+            <label>
               Location <span class="required-mark">*</span>
-              <input id="newLocation" name="location" type="text" required>
+              <input id="newLocation" name="location" type="text" autocomplete="new-password" required>
               <small class="field-error" data-error-for="location"></small>
             </label>
             <label class="form-wide">
               Products / Items <span class="required-mark">*</span>
-              <textarea id="newProducts" name="products" rows="3" required></textarea>
+              <textarea id="newProducts" name="products" rows="3" autocomplete="off" required></textarea>
               <small class="field-error" data-error-for="products"></small>
             </label>
             <label>
@@ -305,10 +319,21 @@
             </label>
             <label>
               Assigned Person
-              <select id="newAssignedPerson" name="assignedPerson">
+              <select class="native-multi-source" id="newAssignedPerson" name="assignedPerson" multiple>
                 <option value="">Select assigned role first</option>
               </select>
+              <div class="multi-select" data-multi-select-for="newAssignedPerson">
+                <button class="multi-select-button" id="newAssignedPersonButton" type="button" aria-expanded="false" aria-controls="newAssignedPersonPanel">
+                  Select assigned person
+                </button>
+                <div class="multi-select-panel hidden" id="newAssignedPersonPanel"></div>
+              </div>
               <small class="field-error" data-error-for="assignedPerson"></small>
+            </label>
+            <label>
+              Priority <span class="required-mark">*</span>
+              <select id="newPriority" name="priority" required></select>
+              <small class="field-error" data-error-for="priority"></small>
             </label>
             <label>
               Input By <span class="required-mark">*</span>
@@ -321,7 +346,7 @@
               <small class="field-error" data-error-for="status"></small>
             </label>
             <label class="form-wide">
-              Completion Remarks
+              Remarks
               <textarea id="newRemarks" name="remarks" rows="3" placeholder="Add operational notes, if available"></textarea>
             </label>
             <div class="form-actions form-wide">
@@ -355,12 +380,21 @@
             <label class="schedule-search">
               Search
               <input id="scheduleSearch" type="search" placeholder="Search reference no., company, items, assignee or input by">
+              <div class="search-suggestions hidden" id="scheduleSearchSuggestions" role="listbox"></div>
             </label>
             <label>
               Schedule Type
               <select id="scheduleTypeFilter">
                 <option value="">All Types</option>
               </select>
+            </label>
+            <label>
+              From Date
+              <input id="scheduleFromDate" type="date">
+            </label>
+            <label>
+              To Date
+              <input id="scheduleToDate" type="date">
             </label>
             <label>
               Status
@@ -415,7 +449,7 @@
           </div>
         </section>
 
-        <div class="table-container">
+        <div class="table-container schedule-table-container">
           <table id="dailyScheduleTable">
             <thead>
               <tr>
@@ -426,10 +460,16 @@
                 <th>Company Name</th>
                 <th>Products / Items</th>
                 <th>Location</th>
+                <th>PIC</th>
+                <th>Contact Number</th>
                 <th>Assigned Role</th>
                 <th>Assigned Person</th>
+                <th>Priority</th>
                 <th>Input By</th>
                 <th>Status</th>
+                <th>Remarks</th>
+                <th>Last Updated By</th>
+                <th>Last Updated At</th>
               </tr>
             </thead>
             <tbody id="scheduleRows"></tbody>
@@ -585,19 +625,48 @@
               <p class="panel-description">Grant extra access to individual users without changing their base role.</p>
             </div>
           </div>
-          <div class="user-table-container">
-            <table class="override-table">
-              <thead>
-                <tr>
-                  <th>Username</th>
-                  <th>Base Role</th>
-                  <th>Extra Permission</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="overrideRows"></tbody>
-            </table>
+          <div class="individual-access-layout">
+            <form class="important-user-card" id="importantUserForm">
+              <div class="important-user-fields">
+                <label>
+                  Username
+                  <select id="importantUserSelect" aria-label="Select username" required></select>
+                </label>
+                <label>
+                  Base Role
+                  <input id="importantUserBaseRole" type="text" aria-label="Base role" placeholder="Base role" readonly>
+                </label>
+                <label>
+                  Status
+                  <input id="importantUserStatus" type="text" aria-label="Status" placeholder="Status" readonly>
+                </label>
+              </div>
+              <div>
+                <div class="permission-group-heading">
+                  <span>Extra Permissions</span>
+                  <small>Select only the access this user needs beyond their base role.</small>
+                </div>
+                <div class="permission-options important-user-permissions" id="importantUserPermissionOptions"></div>
+              </div>
+              <div class="important-user-actions">
+                <button class="primary-button" type="submit">Assign User</button>
+              </div>
+            </form>
+
+            <div class="user-table-container">
+              <table class="override-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Base Role</th>
+                    <th>Extra Permission</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="overrideRows"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -624,7 +693,7 @@
           <div>
             <p class="eyebrow">Administration</p>
             <h1>Testing Checklist</h1>
-            <p class="subtitle">Record frontend verification results before demo review or operational handover.</p>
+            <p class="subtitle">Record verification results before operational handover.</p>
           </div>
         </div>
 
@@ -748,6 +817,142 @@
           </section>
         </div>
       </section>
+
+      <section class="auto-mail hidden" id="autoMail">
+        <div class="management-heading">
+          <div>
+            <p class="eyebrow">Operations</p>
+            <h1>Auto Mail</h1>
+            <p class="subtitle">Prepare the daily saved schedule email automation for Admin and Warehouse users.</p>
+          </div>
+        </div>
+
+        <section class="workflow-notice" aria-label="Auto mail backend requirement">
+          <strong>Automatic mail enabled by backend</strong>
+          <p>Automatic mail sends the next day's saved schedules at the saved time, with an optional Saturday report at 12:30 PM Asia/Singapore. If no next-day schedule exists, boss will receive "Today no schedule."</p>
+        </section>
+
+        <div class="auto-mail-grid">
+          <section class="schedule-panel auto-mail-settings-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Mail Rule</p>
+                <h2>Daily Schedule Email</h2>
+                <p class="panel-description">Default rule: send tomorrow's schedules daily at 5:30 PM, plus Saturday 12:30 PM when enabled.</p>
+              </div>
+            </div>
+            <form class="settings-form auto-mail-form" id="autoMailForm">
+              <label class="toggle-setting">
+                <input id="autoMailEnabled" type="checkbox" checked>
+                <span>
+                  Enable auto mail
+                  <small>Backend scheduler should skip sending when disabled.</small>
+                </span>
+              </label>
+              <label>
+                Boss Email
+                <input id="autoMailRecipient" type="email" value="cs.chan@dcomasia.com">
+              </label>
+              <label>
+                CC Email
+                <input id="autoMailCc" type="text" value="june.loh@dcomasia.com, production@dcomasia.com">
+              </label>
+              <div class="time-setting-row">
+                <label>
+                  Send Time
+                  <input id="autoMailSendTime" type="time" value="17:30">
+                </label>
+                <label>
+                  Timezone
+                  <input id="autoMailTimezone" type="text" value="Asia/Singapore">
+                </label>
+              </div>
+              <label>
+                Email Subject
+                <input id="autoMailSubject" type="text" value="Datacom Daily Schedule Report">
+              </label>
+              <label class="toggle-setting">
+                <input id="autoMailWeekdays" type="checkbox" checked>
+                <span>
+                  Monday to Friday only
+                  <small>Enable only if Saturday and Sunday should not send.</small>
+                </span>
+              </label>
+              <label class="toggle-setting">
+                <input id="autoMailSaturdayEnabled" type="checkbox" checked>
+                <span>
+                  Saturday report
+                  <small>Send the next day's saved schedules every Saturday.</small>
+                </span>
+              </label>
+              <label>
+                Saturday Send Time
+                <input id="autoMailSaturdayTime" type="time" value="12:30">
+              </label>
+              <label class="toggle-setting">
+                <input id="autoMailIncludeTba" type="checkbox">
+                <span>
+                  Include TBA schedules
+                  <small>Disabled: Pending and TBA records are excluded from daily schedule email.</small>
+                </span>
+              </label>
+              <div class="form-actions">
+                <button class="primary-button" id="saveAutoMailSettings" type="submit">Save Settings</button>
+                <button class="secondary-button" id="testAutoMailButton" type="button">Send Test Mail</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="schedule-panel auto-mail-status-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Preview</p>
+                <h2>Next Day Email Summary</h2>
+                <p class="panel-description">This preview sends on the dashboard date and uses tomorrow's saved schedules.</p>
+              </div>
+            </div>
+            <div class="auto-mail-summary">
+              <div>
+                <span>Email Title</span>
+                <strong id="autoMailPreviewSubject">-</strong>
+              </div>
+              <div>
+                <span>Schedule Date</span>
+                <strong id="autoMailPreviewDate">-</strong>
+              </div>
+              <div>
+                <span>Saved Schedules</span>
+                <strong id="autoMailPreviewCount">0</strong>
+              </div>
+              <div>
+                <span>Backend Cron</span>
+                <strong id="autoMailCron">30 17 * * *</strong>
+              </div>
+              <div>
+                <span>Last Status</span>
+                <strong id="autoMailLastStatus">Ready for backend scheduler</strong>
+              </div>
+              <div>
+                <span>Last Sent</span>
+                <strong id="autoMailLastSent">-</strong>
+              </div>
+            </div>
+            <div class="table-container auto-mail-preview-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Reference</th>
+                    <th>Company</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="autoMailPreviewRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -785,10 +990,6 @@
           <span>Status</span>
           <div id="detailStatus"></div>
         </div>
-        <div class="detail-item">
-          <span>Field Sync Status</span>
-          <div id="detailFieldSyncStatus"></div>
-        </div>
         <div class="detail-item detail-wide">
           <span>Products / Items</span>
           <strong id="detailProducts"></strong>
@@ -802,12 +1003,24 @@
           <strong id="detailLocation"></strong>
         </div>
         <div class="detail-item">
+          <span>PIC</span>
+          <strong id="detailPic"></strong>
+        </div>
+        <div class="detail-item">
+          <span>Contact Number</span>
+          <strong id="detailContactNumber"></strong>
+        </div>
+        <div class="detail-item">
           <span>Assigned Role</span>
           <strong id="detailAssignedRole"></strong>
         </div>
         <div class="detail-item">
           <span>Assigned Person</span>
           <strong id="detailAssignedPerson"></strong>
+        </div>
+        <div class="detail-item">
+          <span>Priority</span>
+          <strong id="detailPriority"></strong>
         </div>
         <div class="detail-item">
           <span>Input By</span>
@@ -828,14 +1041,6 @@
         <div class="detail-item">
           <span>Last Updated Date/Time</span>
           <strong id="detailUpdatedAt"></strong>
-        </div>
-        <div class="detail-item">
-          <span>Field Updated By</span>
-          <strong id="detailFieldUpdatedBy"></strong>
-        </div>
-        <div class="detail-item">
-          <span>Field Updated Time</span>
-          <strong id="detailFieldUpdatedAt"></strong>
         </div>
       </div>
       <section class="details-workflow hidden" id="scheduleEditPanel" aria-label="Edit schedule">
@@ -869,6 +1074,14 @@
             <input id="editCompanyName" type="text" required>
           </label>
           <label>
+            PIC
+            <input id="editPic" type="text">
+          </label>
+          <label>
+            Contact Number
+            <input id="editContactNumber" type="tel">
+          </label>
+          <label>
             Location
             <input id="editLocation" type="text" required>
           </label>
@@ -882,10 +1095,20 @@
           </label>
           <label>
             Assigned Person
-            <input id="editAssignedPerson" type="text">
+            <select class="native-multi-source" id="editAssignedPerson" multiple></select>
+            <div class="multi-select" data-multi-select-for="editAssignedPerson">
+              <button class="multi-select-button" id="editAssignedPersonButton" type="button" aria-expanded="false" aria-controls="editAssignedPersonPanel">
+                Select assigned person
+              </button>
+              <div class="multi-select-panel hidden" id="editAssignedPersonPanel"></div>
+            </div>
+          </label>
+          <label>
+            Priority
+            <select id="editPriority"></select>
           </label>
           <label class="workflow-wide">
-            Completion Remarks
+            Remarks / Completion Remarks
             <textarea id="editRemarks" rows="3"></textarea>
           </label>
           <div class="workflow-actions workflow-wide">
@@ -918,7 +1141,9 @@
         <button class="secondary-button" id="editScheduleDetail" type="button">Edit Schedule</button>
         <button class="secondary-button" id="updateScheduleStatus" type="button">Update Status</button>
         <button class="secondary-button" id="carryForwardSchedule" type="button">Carry Forward</button>
+        <button class="secondary-button hidden" id="approveScheduleChanges" type="button">Approve Changes</button>
         <button class="primary-button" id="sendToFieldPlatform" type="button">Send to Field Platform</button>
+        <button class="danger-button hidden" id="deleteScheduleDetail" type="button">Delete Schedule</button>
         <button class="secondary-button" id="printScheduleDetails" type="button">Print Job Details</button>
         <button class="secondary-button" id="closeScheduleDetails" type="button">Close</button>
       </footer>
@@ -984,12 +1209,22 @@
         <p class="carry-forward-note workflow-wide">Set a new password for <strong id="resetPasswordUsername"></strong>.</p>
         <label class="workflow-wide">
           New Password
-          <input id="newUserPassword" type="password" autocomplete="new-password" required>
+          <span class="password-field">
+            <input id="newUserPassword" type="password" autocomplete="new-password" required>
+            <button class="password-toggle" id="toggleNewUserPassword" type="button" aria-label="Show new password" aria-pressed="false">
+              &#128065;
+            </button>
+          </span>
           <small class="reset-password-error" id="newUserPasswordError" role="alert"></small>
         </label>
         <label class="workflow-wide">
           Confirm New Password
-          <input id="confirmNewUserPassword" type="password" autocomplete="new-password" required>
+          <span class="password-field">
+            <input id="confirmNewUserPassword" type="password" autocomplete="new-password" required>
+            <button class="password-toggle" id="toggleConfirmNewUserPassword" type="button" aria-label="Show confirm new password" aria-pressed="false">
+              &#128065;
+            </button>
+          </span>
           <small class="reset-password-error" id="confirmNewUserPasswordError" role="alert"></small>
         </label>
         <div class="workflow-actions workflow-wide">
@@ -1071,10 +1306,16 @@
           <th>Company Name</th>
           <th>Products / Items</th>
           <th>Location</th>
+          <th>PIC</th>
+          <th>Contact Number</th>
           <th>Assigned Role</th>
           <th>Assigned Person</th>
+          <th>Priority</th>
           <th>Input By</th>
           <th>Status</th>
+          <th>Remarks</th>
+          <th>Last Updated By</th>
+          <th>Last Updated At</th>
         </tr>
       </thead>
       <tbody id="printScheduleRows"></tbody>
@@ -1082,6 +1323,105 @@
   </section>
 
   <div class="toast" id="dashboardToast" role="status" aria-live="polite"></div>
-  <script src="dashboard.js"></script>
+  <script src="config.js"></script>
+
+  <!-- ========== NEW: AUTH TOKEN INTERCEPTOR & SESSION HANDLER ========== -->
+  <script>
+    (function() {
+      const SESSION_KEY = "datacomDailySchedule.session";
+      const API_BASE = window.DATACOM_API_BASE_URL || "/api";
+
+      // Helper to get token from session
+      function getToken() {
+        try {
+          const session = localStorage.getItem(SESSION_KEY);
+          if (!session) return null;
+          const data = JSON.parse(session);
+          return data.token || null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // Save user info to UI (top bar)
+      function updateUserDisplay() {
+        try {
+          const session = localStorage.getItem(SESSION_KEY);
+          if (session) {
+            const data = JSON.parse(session);
+            if (data.username) {
+              const nameEl = document.getElementById('profileName');
+              const roleEl = document.getElementById('profileRole');
+              if (nameEl) nameEl.textContent = data.username;
+              if (roleEl) roleEl.textContent = data.role || 'User';
+              // also update avatar initials
+              const avatar = document.querySelector('.avatar');
+              if (avatar && data.username) {
+                avatar.textContent = data.username.substring(0,2).toUpperCase();
+              }
+            }
+          }
+        } catch(e) {}
+      }
+
+      // Redirect to login if no token (except for the login page itself)
+      function checkAuth() {
+        const token = getToken();
+        if (!token && window.location.pathname !== '/index.html' && window.location.pathname !== '/') {
+          window.location.href = 'index.html';
+        }
+      }
+
+      // Intercept fetch to add Authorization header for API calls
+      const originalFetch = window.fetch;
+      window.fetch = function(...args) {
+        let url = args[0];
+        let options = args[1] || {};
+        // Only add token if the request is to our API base
+        if (typeof url === 'string' && url.includes(API_BASE)) {
+          const token = getToken();
+          if (token) {
+            options.headers = options.headers || {};
+            if (!options.headers['Authorization']) {
+              options.headers['Authorization'] = `Bearer ${token}`;
+            }
+          }
+        }
+        // Also if using relative paths that start with /api (since API_BASE may be overridden)
+        if (typeof url === 'string' && url.startsWith('/api')) {
+          const token = getToken();
+          if (token) {
+            options.headers = options.headers || {};
+            if (!options.headers['Authorization']) {
+              options.headers['Authorization'] = `Bearer ${token}`;
+            }
+          }
+        }
+        return originalFetch.call(this, url, options).then(response => {
+          // If 401 Unauthorized, clear session and redirect
+          if (response.status === 401) {
+            localStorage.removeItem(SESSION_KEY);
+            window.location.href = 'index.html';
+            return Promise.reject(new Error('Session expired'));
+          }
+          return response;
+        });
+      };
+
+      // On page load, check auth and update UI
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          checkAuth();
+          updateUserDisplay();
+        });
+      } else {
+        checkAuth();
+        updateUserDisplay();
+      }
+    })();
+  </script>
+  <!-- ========== END AUTH TOKEN INTERCEPTOR ========== -->
+
+  <script src="dashboard.js?v=20260710-avatar-logo-blue"></script>
 </body>
 </html>

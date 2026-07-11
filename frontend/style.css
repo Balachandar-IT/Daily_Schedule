@@ -367,6 +367,8 @@ select:focus {
 
 .login-button:hover {
   background: var(--blue-dark);
+  box-shadow: 0 10px 24px rgba(8, 120, 209, 0.22);
+  transform: translateY(-1px);
 }
 
 .login-button:active {
@@ -424,6 +426,38 @@ select:focus {
 
 .support a {
   font-size: 12px;
+}
+
+@media (hover: hover) {
+  .login-card {
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .login-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 28px 60px rgba(8, 35, 61, 0.14);
+  }
+
+  .input-wrap:hover input,
+  .select-wrap:hover select {
+    border-color: #b8d5ee;
+  }
+
+  .feature {
+    transition: transform 0.18s ease;
+  }
+
+  .feature:hover {
+    transform: translateY(-2px);
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(8, 120, 209, 0.22);
+  outline-offset: 3px;
 }
 
 @media (max-width: 1040px) {
@@ -508,5 +542,299 @@ select:focus {
     align-items: flex-start;
     flex-direction: column;
     margin-bottom: 24px;
+  }
+}
+
+@media screen {
+  :root {
+    --surface: #eef4f9;
+    --line: #d4e0ea;
+    --shadow: 0 22px 52px rgba(8, 35, 61, 0.16);
+  }
+
+  body {
+    background:
+      linear-gradient(120deg, rgba(8, 120, 209, 0.08), transparent 38%),
+      #eef4f9;
+  }
+
+  .brand-panel {
+    isolation: isolate;
+    background:
+      radial-gradient(circle at 80% 20%, rgba(8, 120, 209, 0.2), transparent 30%),
+      radial-gradient(circle at 32% 82%, rgba(13, 112, 74, 0.12), transparent 30%),
+      linear-gradient(135deg, #061b30 0%, #082b4d 56%, #0b4266 100%);
+  }
+
+  .brand-panel::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+      linear-gradient(0deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 54px 54px;
+    mask-image: linear-gradient(110deg, rgba(0, 0, 0, 0.72), transparent 75%);
+    content: "";
+  }
+
+  .brand {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  .brand-logo {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .hero-content h1 {
+    max-width: 620px;
+    font-size: clamp(42px, 4.5vw, 60px);
+    letter-spacing: 0;
+  }
+
+  .hero-description {
+    color: #d7e5f1;
+    font-size: 17px;
+  }
+
+  .feature {
+    align-items: center;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  .feature-grid {
+    width: min(100%, 640px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 42px);
+    margin-top: clamp(44px, 7.5vh, 68px);
+  }
+
+  .feature > div {
+    min-width: 0;
+  }
+
+  .feature p {
+    white-space: normal;
+  }
+
+  .feature-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 8px;
+    color: #21a2fa;
+    background: rgba(10, 94, 163, 0.3);
+    box-shadow: none;
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .feature h2 {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .form-panel {
+    background: #ffffff;
+  }
+
+  .login-card {
+    max-width: 430px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .login-card h2 {
+    color: #071d33;
+    font-size: 34px;
+    letter-spacing: 0;
+  }
+
+  .welcome-text {
+    color: #526a80;
+    line-height: 1.55;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  select {
+    border-color: #cfdae5;
+    border-radius: 10px;
+    background: #fbfdff;
+  }
+
+  .field-icon {
+    color: #6f879e;
+  }
+
+  .login-button {
+    height: 55px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0878d1, #065f9f);
+    box-shadow: 0 14px 26px rgba(8, 120, 209, 0.24);
+  }
+
+  .support {
+    margin-top: clamp(44px, 10vh, 112px);
+    padding: 25px 0 0;
+    border: 0;
+    border-top: 1px solid #e4ebf2;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .copyright {
+    position: absolute;
+    left: clamp(36px, 7vw, 96px);
+    bottom: clamp(24px, 4vh, 48px);
+  }
+}
+
+@media screen and (min-width: 761px) and (max-height: 720px) {
+  .brand-panel {
+    padding: 52px clamp(46px, 6.8vw, 92px) 28px;
+  }
+
+  .brand {
+    gap: 17px;
+    padding: 0;
+  }
+
+  .brand-logo {
+    width: 72px;
+  }
+
+  .brand-company {
+    font-size: 21px;
+  }
+
+  .brand-product {
+    font-size: 13px;
+  }
+
+  .hero-content {
+    margin: clamp(92px, 16vh, 118px) 0 0;
+  }
+
+  .eyebrow {
+    margin-bottom: 16px;
+  }
+
+  .hero-content h1 {
+    max-width: 520px;
+    margin-bottom: 18px;
+    font-size: clamp(42px, 4.2vw, 52px);
+    line-height: 1.16;
+  }
+
+  .hero-description {
+    max-width: 540px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .feature-grid {
+    width: min(100%, 640px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(18px, 2.6vw, 34px);
+    margin-top: 46px;
+  }
+
+  .feature {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .feature-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .feature h2 {
+    font-size: 12px;
+  }
+
+  .feature p {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .form-panel {
+    padding: 12px clamp(24px, 5.5vw, 70px);
+  }
+
+  .login-card {
+    max-width: 450px;
+    padding: 0;
+  }
+
+  .login-card h2 {
+    margin-bottom: 6px;
+    font-size: 28px;
+  }
+
+  .welcome-text {
+    margin-bottom: 20px;
+  }
+
+  .field {
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  select,
+  .password-toggle {
+    height: 42px;
+  }
+
+  .field-icon {
+    top: 10px;
+  }
+
+  .login-options {
+    margin-bottom: 17px;
+  }
+
+  .login-button {
+    height: 46px;
+  }
+
+  .signup-text {
+    margin-top: 15px;
+  }
+
+  .support {
+    margin-top: 16px;
+    padding: 10px 14px;
+  }
+
+  .support p {
+    margin-bottom: 5px;
+  }
+
+  .copyright {
+    left: clamp(46px, 6.8vw, 92px);
+    bottom: 28px;
   }
 }
